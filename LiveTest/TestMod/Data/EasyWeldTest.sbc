@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for LiveTest: what a mod can add that EasyWeld must find, and what it must leave out -->
+<Definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <PhysicalItems>
+    <!-- Its volume is not a whole number of millilitres, which the game rounds -->
+    <PhysicalItem>
+      <Id><TypeId>Ore</TypeId><SubtypeId>EWTestium</SubtypeId></Id>
+      <DisplayName>Testium Ore</DisplayName>
+      <Icon>Textures\GUI\Icons\ore_Co_cobalt.dds</Icon>
+      <Size><X>0.07</X><Y>0.07</Y><Z>0.07</Z></Size>
+      <Mass>1</Mass>
+      <Volume>0.0304</Volume>
+      <Model>Models\Components\Sphere.mwm</Model>
+      <PhysicalMaterial>Stone</PhysicalMaterial>
+    </PhysicalItem>
+    <PhysicalItem>
+      <Id><TypeId>Ingot</TypeId><SubtypeId>EWTestium</SubtypeId></Id>
+      <DisplayName>Testium Ingot</DisplayName>
+      <Icon>Textures\GUI\Icons\ore_Co_cobalt.dds</Icon>
+      <Size><X>0.07</X><Y>0.07</Y><Z>0.07</Z></Size>
+      <Mass>1</Mass>
+      <Volume>0.112</Volume>
+      <Model>Models\Components\Sphere.mwm</Model>
+      <PhysicalMaterial>Stone</PhysicalMaterial>
+    </PhysicalItem>
+    <PhysicalItem>
+      <Id><TypeId>Ore</TypeId><SubtypeId>EWPrivate</SubtypeId></Id>
+      <DisplayName>Privatium Ore</DisplayName>
+      <Icon>Textures\GUI\Icons\ore_Co_cobalt.dds</Icon>
+      <Size><X>0.07</X><Y>0.07</Y><Z>0.07</Z></Size>
+      <Mass>1</Mass>
+      <Volume>0.37</Volume>
+      <Model>Models\Components\Sphere.mwm</Model>
+      <PhysicalMaterial>Stone</PhysicalMaterial>
+    </PhysicalItem>
+    <PhysicalItem>
+      <Id><TypeId>Ingot</TypeId><SubtypeId>EWPrivate</SubtypeId></Id>
+      <DisplayName>Privatium Ingot</DisplayName>
+      <Icon>Textures\GUI\Icons\ore_Co_cobalt.dds</Icon>
+      <Size><X>0.07</X><Y>0.07</Y><Z>0.07</Z></Size>
+      <Mass>1</Mass>
+      <Volume>0.112</Volume>
+      <Model>Models\Components\Sphere.mwm</Model>
+      <PhysicalMaterial>Stone</PhysicalMaterial>
+    </PhysicalItem>
+  </PhysicalItems>
+  <Components>
+    <Component>
+      <Id><TypeId>Component</TypeId><SubtypeId>EWTestPlate</SubtypeId></Id>
+      <DisplayName>Testium Plate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Size><X>0.5</X><Y>0.5</Y><Z>0.05</Z></Size>
+      <Mass>6</Mass>
+      <Volume>4</Volume>
+      <Model>Models\Components\metal_grid_component.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <MaxIntegrity>50</MaxIntegrity>
+      <DropProbability>0.5</DropProbability>
+      <Health>50</Health>
+    </Component>
+    <!-- Its ingot is only refined in the mod's own class -->
+    <Component>
+      <Id><TypeId>Component</TypeId><SubtypeId>EWPrivatePlate</SubtypeId></Id>
+      <DisplayName>Privatium Plate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Size><X>0.5</X><Y>0.5</Y><Z>0.05</Z></Size>
+      <Mass>6</Mass>
+      <Volume>4</Volume>
+      <Model>Models\Components\metal_grid_component.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <MaxIntegrity>50</MaxIntegrity>
+      <DropProbability>0.5</DropProbability>
+      <Health>50</Health>
+    </Component>
+    <!-- Made from another component -->
+    <Component>
+      <Id><TypeId>Component</TypeId><SubtypeId>EWNested</SubtypeId></Id>
+      <DisplayName>Nested Testium Part</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Size><X>0.5</X><Y>0.5</Y><Z>0.05</Z></Size>
+      <Mass>6</Mass>
+      <Volume>4</Volume>
+      <Model>Models\Components\metal_grid_component.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <MaxIntegrity>50</MaxIntegrity>
+      <DropProbability>0.5</DropProbability>
+      <Health>50</Health>
+    </Component>
+    <!-- Has no mass -->
+    <Component>
+      <Id><TypeId>Component</TypeId><SubtypeId>EWWeightless</SubtypeId></Id>
+      <DisplayName>Weightless Testium Part</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Size><X>0.5</X><Y>0.5</Y><Z>0.05</Z></Size>
+      <Volume>3.2</Volume>
+      <Model>Models\Components\metal_grid_component.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <MaxIntegrity>50</MaxIntegrity>
+      <DropProbability>0.5</DropProbability>
+      <Health>50</Health>
+    </Component>
+    <!-- The game turns it into a block item, see ComponentBlocks -->
+    <Component>
+      <Id><TypeId>Component</TypeId><SubtypeId>EWCrate</SubtypeId></Id>
+      <DisplayName>Testium Crate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Size><X>0.5</X><Y>0.5</Y><Z>0.05</Z></Size>
+      <Mass>6</Mass>
+      <Volume>4</Volume>
+      <Model>Models\Components\metal_grid_component.mwm</Model>
+      <PhysicalMaterial>Metal</PhysicalMaterial>
+      <MaxIntegrity>50</MaxIntegrity>
+      <DropProbability>0.5</DropProbability>
+      <Health>50</Health>
+    </Component>
+  </Components>
+  <Blueprints>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWTestiumOreToIngot</SubtypeId></Id>
+      <DisplayName>EWTestiumOreToIngot</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="1" TypeId="Ore" SubtypeId="EWTestium" />
+      </Prerequisites>
+      <Result Amount="0.5" TypeId="Ingot" SubtypeId="EWTestium" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWPrivateOreToIngot</SubtypeId></Id>
+      <DisplayName>EWPrivateOreToIngot</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="1" TypeId="Ore" SubtypeId="EWPrivate" />
+      </Prerequisites>
+      <Result Amount="0.5" TypeId="Ingot" SubtypeId="EWPrivate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWTestPlate</SubtypeId></Id>
+      <DisplayName>EWTestPlate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="10" TypeId="Ingot" SubtypeId="EWTestium" />
+        <Item Amount="7" TypeId="Ingot" SubtypeId="Iron" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="EWTestPlate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWPrivatePlate</SubtypeId></Id>
+      <DisplayName>EWPrivatePlate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="10" TypeId="Ingot" SubtypeId="EWPrivate" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="EWPrivatePlate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWNested</SubtypeId></Id>
+      <DisplayName>EWNested</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="1" TypeId="Component" SubtypeId="EWTestPlate" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="EWNested" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWWeightless</SubtypeId></Id>
+      <DisplayName>EWWeightless</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="100" TypeId="Ingot" SubtypeId="EWTestium" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="EWWeightless" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWCrate</SubtypeId></Id>
+      <DisplayName>EWCrate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\metal_grid_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="5" TypeId="Ingot" SubtypeId="EWTestium" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="EWCrate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+    <!-- Two cheap recipes for a vanilla part: one that no block can use, and one that is not the primary one. The plugin has to ignore both -->
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWUnusablePlate</SubtypeId></Id>
+      <DisplayName>EWUnusablePlate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\steel_plate_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="1" TypeId="Ingot" SubtypeId="Iron" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="SteelPlate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+      <IsPrimary>true</IsPrimary>
+    </Blueprint>
+    <Blueprint>
+      <Id><TypeId>BlueprintDefinition</TypeId><SubtypeId>EWSecondPlate</SubtypeId></Id>
+      <DisplayName>EWSecondPlate</DisplayName>
+      <Icon>Textures\GUI\Icons\component\steel_plate_component.dds</Icon>
+      <Prerequisites>
+        <Item Amount="1" TypeId="Ingot" SubtypeId="Iron" />
+      </Prerequisites>
+      <Result Amount="1" TypeId="Component" SubtypeId="SteelPlate" />
+      <BaseProductionTimeInSeconds>1</BaseProductionTimeInSeconds>
+    </Blueprint>
+  </Blueprints>
+  <BlueprintClasses>
+    <Class>
+      <Id><TypeId>BlueprintClassDefinition</TypeId><SubtypeId>EWPrivateIngots</SubtypeId></Id>
+      <DisplayName>Private ingots</DisplayName>
+      <Description>Private ingots</Description>
+      <Icon>Textures\GUI\Icons\ingot\ingot_class.dds</Icon>
+    </Class>
+  </BlueprintClasses>
+  <BlueprintClassEntries>
+    <Entry Class="Ingots" BlueprintSubtypeId="EWTestiumOreToIngot" />
+    <Entry Class="EWPrivateIngots" BlueprintSubtypeId="EWPrivateOreToIngot" />
+    <Entry Class="Components" BlueprintSubtypeId="EWTestPlate" />
+    <Entry Class="Components" BlueprintSubtypeId="EWPrivatePlate" />
+    <Entry Class="Components" BlueprintSubtypeId="EWNested" />
+    <Entry Class="Components" BlueprintSubtypeId="EWWeightless" />
+    <Entry Class="Components" BlueprintSubtypeId="EWCrate" />
+    <Entry Class="Components" BlueprintSubtypeId="EWSecondPlate" />
+  </BlueprintClassEntries>
+  <CubeBlocks>
+    <Definition>
+      <Id><TypeId>CubeBlock</TypeId><SubtypeId>EWTestBlock</SubtypeId></Id>
+      <DisplayName>Testium Block</DisplayName>
+      <Icon>Textures\GUI\Icons\Cubes\light_armor_cube.dds</Icon>
+      <CubeSize>Large</CubeSize>
+      <BlockTopology>Cube</BlockTopology>
+      <Size x="1" y="1" z="1" />
+      <ModelOffset x="0" y="0" z="0" />
+      <CubeDefinition>
+        <CubeTopology>Box</CubeTopology>
+        <ShowEdges>true</ShowEdges>
+        <Sides>
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+        </Sides>
+      </CubeDefinition>
+      <Components>
+        <Component Subtype="EWTestPlate" Count="5" />
+        <Component Subtype="SteelPlate" Count="3" />
+      </Components>
+      <CriticalComponent Subtype="EWTestPlate" Index="0" />
+      <BlockPairName>EWTestBlock</BlockPairName>
+      <EdgeType>Light</EdgeType>
+      <BuildTimeSeconds>4</BuildTimeSeconds>
+      <PCU>1</PCU>
+    </Definition>
+    <Definition>
+      <Id><TypeId>CubeBlock</TypeId><SubtypeId>EWWeightlessBlock</SubtypeId></Id>
+      <DisplayName>Weightless Testium Block</DisplayName>
+      <Icon>Textures\GUI\Icons\Cubes\light_armor_cube.dds</Icon>
+      <CubeSize>Large</CubeSize>
+      <BlockTopology>Cube</BlockTopology>
+      <Size x="1" y="1" z="1" />
+      <ModelOffset x="0" y="0" z="0" />
+      <CubeDefinition>
+        <CubeTopology>Box</CubeTopology>
+        <ShowEdges>true</ShowEdges>
+        <Sides>
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+        </Sides>
+      </CubeDefinition>
+      <Components>
+        <Component Subtype="EWWeightless" Count="2" />
+      </Components>
+      <CriticalComponent Subtype="EWWeightless" Index="0" />
+      <BlockPairName>EWWeightlessBlock</BlockPairName>
+      <EdgeType>Light</EdgeType>
+      <BuildTimeSeconds>4</BuildTimeSeconds>
+      <PCU>1</PCU>
+    </Definition>
+    <Definition>
+      <Id><TypeId>CubeBlock</TypeId><SubtypeId>EWCrateBlock</SubtypeId></Id>
+      <DisplayName>Testium Crate</DisplayName>
+      <Icon>Textures\GUI\Icons\Cubes\light_armor_cube.dds</Icon>
+      <CubeSize>Large</CubeSize>
+      <BlockTopology>Cube</BlockTopology>
+      <Size x="1" y="1" z="1" />
+      <ModelOffset x="0" y="0" z="0" />
+      <CubeDefinition>
+        <CubeTopology>Box</CubeTopology>
+        <ShowEdges>true</ShowEdges>
+        <Sides>
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+          <Side Model="Models\Cubes\Large\Armor\SquarePlate.mwm" PatternWidth="4" PatternHeight="2" />
+        </Sides>
+      </CubeDefinition>
+      <Components>
+        <Component Subtype="EWCrate" Count="1" />
+      </Components>
+      <CriticalComponent Subtype="EWCrate" Index="0" />
+      <BlockPairName>EWCrateBlock</BlockPairName>
+      <EdgeType>Light</EdgeType>
+      <BuildTimeSeconds>4</BuildTimeSeconds>
+      <PCU>1</PCU>
+    </Definition>
+  </CubeBlocks>
+  <ComponentBlocks>
+    <Block Type="MyObjectBuilder_CubeBlock" Subtype="EWCrateBlock" Main="true" />
+  </ComponentBlocks>
+</Definitions>

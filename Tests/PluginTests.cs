@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using HarmonyLib;
+using PluginSdk.Config;
+using PluginSdk.Logging;
+using Sandbox.Game.Entities.Cube;
+using VRage.FileSystem;
+using Xunit;
+
+namespace EasyWeld.Tests;
+
+public sealed class PluginTests : IDisposable
+{
+    private readonly string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "EasyWeldTests" + Path.GetRandomFileName())).FullName;
+    private readonly string path;
+    private readonly Plugin plugin = new();
+
+    public PluginTests()
+    {
+        path = Path.Combine(folder, "EasyWeld.cfg");
+        MyFileSystem.Reset();
+        MyFileSystem.Init(folder, folder);
+    }
+
+    public void Dispose()
+    {
+        plugin.Dispose();
+        PrivateField("failed").SetValue(null, false);
+        Directory.Delete(folder, true);
+    }
+
+    [Fact]
+    public void ChangedSettingsAreSavedTogetherOnTheNextUpdate()
+    {
+        plugin.Init(null);
+        Assert.True(File.Exists(path));
+
+        File.Delete(path);
+        plugin.PluginConfig.OreCost = 2;
+        plugin.PluginConfig.EliteWelder = ["Detector"];
+        Assert.False(File.Exists(path));
+        plugin.Update();
+        EasyWeldConfig saved = ConfigStorage.LoadXml<EasyWeldConfig>(path);
+        Assert.Equal(2, saved.OreCost);
+        Assert.Equal(["Detector"], saved.EliteWelder);
+
+        File.Delete(path);
+        plugin.Update();
+        Assert.False(File.Exists(path)); // nothing changed since
+
+        plugin.PluginConfig.OreCost = 3;
+        plugin.Dispose();
+        Assert.Equal(3, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+    }
+
+    [Theory]
+    [InlineData("NaN", EasyWeldConfig.DefaultOreCost)]
+    [InlineData("INF", EasyWeldConfig.DefaultOreCost)]
+    [InlineData("-INF", EasyWeldConfig.DefaultOreCost)]
+    [InlineData("0", 0)] // the table uses 0.1 and 100 for these two
+    [InlineData("1000", 1000)]
+    public void AnOreCostThatIsNoNumberIsReplaced(string value, float expected)
+    {
+        string text = $"<EasyWeldConfig><OreCost>{value}</OreCost></EasyWeldConfig>";
+        File.AppendAllText(path, text);
+        var messages = new List<string>();
+        void Listen(LogEntry entry) => messages.Add(entry.Message);
+        Logger.EntryEmitted += Listen;
+        try
+        {
+            plugin.Init(null);
+        }
+        finally
+        {
+            Logger.EntryEmitted -= Listen;
+        }
+        Assert.Single(messages, m => m.StartsWith("OreCost ", StringComparison.Ordinal) && m.Contains(" is not between 0.1 and 100, using ", StringComparison.Ordinal));
+        Assert.Equal(expected, plugin.PluginConfig.OreCost);
+        Assert.Contains("\"values\"", ConfigStorage.SaveJson(plugin.PluginConfig), StringComparison.Ordinal); // what Quasar reads
+        plugin.Update();
+        Assert.Equal(text, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void AnUnreadableFileTurnsThePluginOffAndIsLeftAsItIs()
+    {
+        const string text = "<EasyWeldConfig><Enabled>true</Enabled><OreCost>2</EasyWeldConfig>";
+        File.AppendAllText(path, text);
+        plugin.Init(null);
+        plugin.Update();
+        Assert.False(plugin.PluginConfig.Enabled);
+        Assert.Equal(text, File.ReadAllText(path));
+
+        plugin.PluginConfig.Enabled = true; // an admin turns it on in Quasar
+        plugin.Update();
+        Assert.True(ConfigStorage.LoadXml<EasyWeldConfig>(path).Enabled);
+        Assert.Equal(text, File.ReadAllText(path + ".bak"));
+    }
+
+    [Theory]
+    [InlineData(1000, 1000)]
+    [InlineData(float.PositiveInfinity, EasyWeldConfig.DefaultOreCost)]
+    public void AnOreCostThatIsNoNumberIsReplacedWhenItIsSetToo(float value, float expected)
+    {
+        plugin.Init(null);
+        plugin.PluginConfig.OreCost = value;
+        plugin.Update();
+        Assert.Equal(expected, plugin.PluginConfig.OreCost);
+        Assert.Equal(expected, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+    }
+
+    [Fact]
+    public void SettingsAreSavedTenSecondsLaterWhenThatFails()
+    {
+        plugin.Init(null);
+        plugin.PluginConfig.OreCost = 5;
+        File.Delete(path);
+        Directory.CreateDirectory(path); // nothing can be saved over a folder
+        plugin.Update();
+        Directory.Delete(path);
+
+        for (int i = 0; i < 600; i++)
+            plugin.Update();
+        Assert.False(File.Exists(path));
+        plugin.Update();
+        Assert.Equal(5, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+    }
+
+    [Fact]
+    public void AFileThatIsRepairedBetweenTwoTriesIsKeptToo()
+    {
+        File.AppendAllText(path, "<EasyWeldConfig>");
+        plugin.Init(null);
+        plugin.PluginConfig.OreCost = 5;
+        Directory.CreateDirectory(path + ".tmp"); // the settings are written there first
+        plugin.Update();
+        Directory.Delete(path + ".tmp");
+
+        const string repaired = "<EasyWeldConfig><OreCost>7</OreCost></EasyWeldConfig>";
+        File.Delete(path);
+        File.AppendAllText(path, repaired);
+        for (int i = 0; i <= 600; i++)
+            plugin.Update();
+        Assert.Equal(5, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+        Assert.Equal(repaired, File.ReadAllText(path + ".bak"));
+    }
+
+    [Fact]
+    public void AFailedSaveIsLoggedOnceUntilOneWorks()
+    {
+        var messages = new List<string>();
+        void Listen(LogEntry entry) => messages.Add(entry.Message);
+        Logger.EntryEmitted += Listen;
+        try
+        {
+            plugin.Init(null);
+            plugin.PluginConfig.OreCost = 1000;
+            File.Delete(path);
+            Directory.CreateDirectory(path);
+            for (int i = 0; i < 2000; i++)
+                plugin.Update();
+            Directory.Delete(path);
+            for (int i = 0; i <= 600; i++)
+                plugin.Update();
+        }
+        finally
+        {
+            Logger.EntryEmitted -= Listen;
+        }
+        Assert.Single(messages, m => m.StartsWith("Could not save", StringComparison.Ordinal));
+        Assert.Single(messages, m => m == "The settings are saved now");
+        Assert.Single(messages, m => m.StartsWith("OreCost 1000 is not between 0.1 and 100, using 100", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SettingsAreSavedAfterAnUnreadableFileIsDeleted()
+    {
+        File.AppendAllText(path, "<EasyWeldConfig>");
+        plugin.Init(null);
+        File.Delete(path);
+        plugin.PluginConfig.OreCost = 5;
+        plugin.Update();
+        Assert.Equal(5, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+    }
+
+    [Fact]
+    public void AFailureTurnsThePluginOffButSettingsAreStillSaved()
+    {
+        plugin.Init(null);
+        SuitCrafter.Table = new ConversionTable();
+        Plugin.Fail("Test", new InvalidOperationException());
+        Assert.Null(SuitCrafter.Table);
+
+        // An update that still did its work would clear the table, as there is no world
+        var table = new ConversionTable();
+        SuitCrafter.Table = table;
+        plugin.PluginConfig.OreCost = 2;
+        plugin.Update();
+        Assert.Same(table, SuitCrafter.Table);
+        Assert.Equal(2, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+    }
+
+    [Fact]
+    public void TheGameIsPatchedUntilThePluginIsUnloaded()
+    {
+        MethodInfo patched = AccessTools.Method(typeof(MySlimBlock), nameof(MySlimBlock.MoveItemsToConstructionStockpile));
+        plugin.Init(null);
+        Assert.False((bool)PrivateField("failed").GetValue(null));
+        Assert.Equal(Plugin.HarmonyId, Assert.Single(Harmony.GetPatchInfo(patched).Postfixes).owner);
+        plugin.Dispose();
+        Assert.Empty(Harmony.GetPatchInfo(patched).Postfixes);
+    }
+
+    private static FieldInfo PrivateField(string name) =>
+        typeof(Plugin).GetField(name, BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic);
+
+#if PLUGIN_SDK_1_3
+    private static readonly string[] LookupInJson = ["\"lookup\""];
+
+    [Fact]
+    public void TheComponentListsHaveASearchBox()
+    {
+        string schema = ConfigStorage.SaveJson(new EasyWeldConfig());
+        Assert.Equal(4, schema.Split(LookupInJson, StringSplitOptions.None).Length - 1);
+
+        Assert.False(ConfigLookups.IsRegistered(typeof(EasyWeldConfig), EasyWeldConfig.ComponentLookup));
+        plugin.Init(null);
+        Assert.Empty(ConfigLookups.Query(typeof(EasyWeldConfig), EasyWeldConfig.ComponentLookup, "steel", 10)); // no world yet
+        PrivateField("catalog").SetValue(plugin, new ComponentCatalog([("SteelPlate", "Steel Plate", null), ("Girder", "Beam", "Some Mod")], Recipes.Price));
+        LookupItem found = Assert.Single(ConfigLookups.Query(typeof(EasyWeldConfig), EasyWeldConfig.ComponentLookup, "beam", 10));
+        Assert.Equal(("Girder", "Beam"), (found.Value, found.Caption));
+        Assert.Equal("Some Mod", found.Detail); // Quasar shows the subtype itself
+        plugin.Dispose();
+        Assert.False(ConfigLookups.IsRegistered(typeof(EasyWeldConfig), EasyWeldConfig.ComponentLookup));
+    }
+#else
+    [Fact(Skip = "This Magnetar has no search box for settings, it needs 2.4.3.14 or newer")]
+    public void TheComponentListsHaveASearchBox()
+    {
+    }
+#endif
+}

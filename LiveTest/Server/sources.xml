@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SourcesConfig xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <RemoteHubSources>
+    <RemoteHub>
+      <Name>MagnetarHub</Name>
+      <Repo>CometWorks/magnetar-hub</Repo>
+      <Branch>main</Branch>
+      <Enabled>true</Enabled>
+      <Trusted>true</Trusted>
+    </RemoteHub>
+  </RemoteHubSources>
+  <LocalPluginSources>
+    <LocalPlugin>
+      <Name>EasyWeld</Name>
+      <Folder>/data/src/EasyWeld</Folder>
+      <File>/data/src/EasyWeld/EasyWeld.xml</File>
+      <Enabled>true</Enabled>
+    </LocalPlugin>
+  </LocalPluginSources>
+</SourcesConfig>

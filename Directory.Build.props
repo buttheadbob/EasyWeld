@@ -1,0 +1,29 @@
+<Project>
+  <!-- Local folders. Set them in Directory.Build.props.user (ignored by git), for example:
+       <Project><PropertyGroup>
+         <Dedicated64>D:\DedicatedServer\DedicatedServer64</Dedicated64>
+         <Magnetar>C:\Users\you\AppData\Roaming\Magnetar</Magnetar>
+       </PropertyGroup></Project> -->
+  <PropertyGroup>
+    <!-- Folder holding SpaceEngineersDedicated.exe -->
+    <Dedicated64></Dedicated64>
+    <!-- Magnetar installation, the folder holding the launchers and Libraries -->
+    <Magnetar></Magnetar>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.props.user"
+          Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.props.user')" />
+
+  <PropertyGroup>
+    <!-- Keep in step with the assembly attributes in ServerPlugin/Plugin.cs, which Magnetar's own build uses -->
+    <Version>0.1.0</Version>
+    <LangVersion>14</LangVersion>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <MagnetarLauncher>MagnetarInterim</MagnetarLauncher>
+    <MagnetarLauncher Condition="$(TargetFramework.StartsWith('net4'))">MagnetarLegacy</MagnetarLauncher>
+    <PluginSdkDll>$(Magnetar)/Libraries/$(MagnetarLauncher)/PluginSdk.dll</PluginSdkDll>
+    <!-- Magnetar 2.4.3.14 added the search box for settings. When Magnetar builds the plugin from source it defines this
+         symbol itself. Here the names in PluginSdk.dll tell whether it has the search box -->
+    <PluginSdkSymbols Condition="Exists('$(PluginSdkDll)') And $([System.IO.File]::ReadAllText('$(PluginSdkDll)').Contains('LookupAttribute'))">PLUGIN_SDK_1_3</PluginSdkSymbols>
+  </PropertyGroup>
+</Project>

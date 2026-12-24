@@ -1,0 +1,7 @@
+<Project>
+  <Target Name="ValidateFolders" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(Dedicated64)/Sandbox.Game.dll')" Text="Sandbox.Game.dll not found. Set &lt;Dedicated64&gt; in $(RepoRoot)Directory.Build.props.user." />
+    <!-- LiveTest doesn't use it -->
+    <Error Condition="'$(MSBuildProjectName)' != 'LiveTest' And !Exists('$(PluginSdkDll)')" Text="PluginSdk.dll not found. Set &lt;Magnetar&gt; in $(RepoRoot)Directory.Build.props.user." />
+  </Target>
+</Project>

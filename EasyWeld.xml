@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+    <!-- MagnetarHub descriptor, copy it to the Plugins folder of the magnetar-hub repository when publishing.
+         Magnetar compiles ServerPlugin itself, from the pinned commit. -->
+
+    <!-- The ID of the plugin, never change this -->
+    <Id>7bc8f34b-61a7-4152-aef1-bc5ca5ea69c0</Id>
+
+    <!-- Set when the repository exists -->
+    <RepoId></RepoId>
+
+    <FriendlyName>EasyWeld</FriendlyName>
+
+    <Author>SentorX</Author>
+
+    <Tooltip>Hand welders make missing components from the ore in the player's suit</Tooltip>
+
+    <Description>
+When a player welds a block by hand and the suit has the ore but not the components, the welder makes them on the spot.
+Better welders make more kinds of components. Ore costs half as much again as refining and assembling it by default.
+
+Players holding a block or a welder also get one of each component that blocks start with, such as a steel plate, made
+from their ore. So they can place new blocks with nothing but ore and a welder in the suit, also blocks from mods when
+their first component is in a welder's list.
+
+Works with the four vanilla hand welders. Ship welders are not changed. Players need no client plugin.
+The ore cost and each welder's component list can be changed in the settings.
+    </Description>
+
+    <SourceDirectories>
+        <Directory>ServerPlugin</Directory>
+    </SourceDirectories>
+
+    <!-- The commit hash of the version to publish -->
+    <Commit></Commit>
+</PluginData>

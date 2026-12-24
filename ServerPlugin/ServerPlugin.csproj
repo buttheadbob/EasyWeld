@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- MagnetarLegacy runs on .NET Framework 4.8 (Windows only), MagnetarInterim on .NET 10 -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;net10.0</TargetFrameworks>
+    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>EasyWeld</AssemblyName>
+    <RootNamespace>EasyWeld</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);LOCAL_BUILD;$(PluginSdkSymbols)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Provided by Magnetar at runtime -->
+    <Reference Include="PluginSdk" HintPath="$(PluginSdkDll)" Private="False" />
+    <Reference Include="netstandard" HintPath="$(Dedicated64)/netstandard.dll" Private="False" />
+    <Reference Include="Sandbox.Common" HintPath="$(Dedicated64)/Sandbox.Common.dll" Private="False" />
+    <Reference Include="Sandbox.Game" HintPath="$(Dedicated64)/Sandbox.Game.dll" Private="False" />
+    <Reference Include="SpaceEngineers.ObjectBuilders" HintPath="$(Dedicated64)/SpaceEngineers.ObjectBuilders.dll" Private="False" />
+    <Reference Include="VRage" HintPath="$(Dedicated64)/VRage.dll" Private="False" />
+    <Reference Include="VRage.Game" HintPath="$(Dedicated64)/VRage.Game.dll" Private="False" />
+    <Reference Include="VRage.Library" HintPath="$(Dedicated64)/VRage.Library.dll" Private="False" />
+    <Reference Include="VRage.Math" HintPath="$(Dedicated64)/VRage.Math.dll" Private="False" />
+    <Reference Include="VRage.Network" HintPath="$(Dedicated64)/VRage.Network.dll" Private="False" />
+    <Reference Include="ProtoBuf.Net.Core" HintPath="$(Dedicated64)/ProtoBuf.Net.Core.dll" Private="False" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" ExcludeAssets="runtime" />
+    <InternalsVisibleTo Include="EasyWeld.Tests" />
+  </ItemGroup>
+</Project>

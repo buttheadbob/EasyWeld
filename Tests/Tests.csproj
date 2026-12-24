@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- For MagnetarLegacy and MagnetarInterim, like the plugin -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net48;net10.0</TargetFrameworks>
+    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFramework>
+    <AssemblyName>EasyWeld.Tests</AssemblyName>
+    <RootNamespace>EasyWeld.Tests</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <DefineConstants>$(DefineConstants);$(PluginSdkSymbols)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <!-- PluginSdk needs it. .NET has it built in, for .NET Framework MagnetarLegacy brings this version -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" Condition="$(TargetFramework.StartsWith('net4'))" />
+    <ProjectReference Include="..\ServerPlugin\ServerPlugin.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copied next to the tests with everything they need, so the test host finds them -->
+    <Reference Include="PluginSdk" HintPath="$(PluginSdkDll)" />
+    <Reference Include="Sandbox.Game" HintPath="$(Dedicated64)/Sandbox.Game.dll" />
+    <Reference Include="VRage" HintPath="$(Dedicated64)/VRage.dll" />
+    <Reference Include="VRage.Game" HintPath="$(Dedicated64)/VRage.Game.dll" />
+    <Reference Include="VRage.Library" HintPath="$(Dedicated64)/VRage.Library.dll" />
+    <Reference Include="VRage.Math" HintPath="$(Dedicated64)/VRage.Math.dll" />
+  </ItemGroup>
+</Project>

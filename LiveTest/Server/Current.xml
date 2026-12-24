@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Profile>
+  <Name>Current</Name>
+  <GitHub />
+  <DevFolder><LocalFolderConfig><Id>7bc8f34b-61a7-4152-aef1-bc5ca5ea69c0</Id><DebugBuild>false</DebugBuild></LocalFolderConfig></DevFolder>
+  <Local><string>LiveTest.dll</string></Local>
+  <Mods />
+</Profile>

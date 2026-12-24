@@ -1,0 +1,69 @@
+# Local folder settings, see Directory.Build.props
+Directory.Build.props.user
+
+# Build output
+[Bb]in/
+[Oo]bj/
+[Bb]uild/
+artifacts/
+*.nupkg
+*.binlog
+
+# Test output
+TestResults/
+*.trx
+coverage*.xml
+*.coverage
+
+# Visual Studio, Rider, VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+_ReSharper*/
+
+# Game, server and loader files, which must not be published
+GameBinaries/
+DedicatedServer64/
+Bin64/
+Decompiled/
+*.dll
+*.exe
+*.pdb
+
+# Server data from local runs
+Instance/
+Magnetar/
+EasyWeld.cfg
+LiveTest/Results/
+*.log
+*.dmp
+
+# Secrets
+.env
+.env.*
+*.pfx
+*.snk
+*token*.txt
+
+# Notes and plans. Only the README is published
+*.md
+!/README.md
+
+# Local tools
+.claude/
+CLAUDE.local.md
+todo.txt
+
+# Operating system and editor leftovers
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.bak
+*.orig
+*.tmp
+*~
