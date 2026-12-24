@@ -40,6 +40,7 @@ public sealed class LiveTest : IPlugin
     private MyCharacter man;
     private MyInventory suit;
     private object config;
+    private Type crafter;
     private int gridIndex;
     private bool done, died;
 
@@ -143,18 +144,28 @@ public sealed class LiveTest : IPlugin
         for (int i = 0; i < 40; i++) yield return null;
     }
 
+    // What the chat command does, on for long enough to refill the suit
+    private IEnumerable<object> Refill()
+    {
+        ToggleParts();
+        for (int i = 0; i < 70; i++) yield return null;
+        ToggleParts();
+    }
+
+    private void ToggleParts() => AccessTools.Method(crafter, "ToggleParts").Invoke(null, [Sync.MyId]);
+
     private void Place(MyCubeGrid grid, Vector3I at) =>
         grid.BuildBlocks(Vector3.Zero, MyStringHash.NullOrEmpty, [new MyCubeGrid.MyBlockLocation(Id<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock"), at, at, at, Quaternion.Identity, 0, player.Identity.IdentityId)], man.EntityId, player.Identity.IdentityId);
 
     private static int Grids() => MyEntities.GetEntities().OfType<MyCubeGrid>().Count();
 
-    private void PlaceNewGrid()
+    private void PlaceNewGrid(double z)
     {
         const BindingFlags all = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         MethodInfo request = typeof(MyCubeBuilder).GetMethod("RequestGridSpawn", all);
         Type data = request.GetParameters()[0].ParameterType, author = data.GetField("Author", all).FieldType, position = data.GetField("Position", all).FieldType;
         object at = Activator.CreateInstance(position);
-        position.GetField("Position", all).SetValue(at, new Vector3D(0, 0, 50));
+        position.GetField("Position", all).SetValue(at, new Vector3D(0, 0, z));
         position.GetField("Forward", all).SetValue(at, Vector3.Forward);
         position.GetField("Up", all).SetValue(at, Vector3.Up);
         request.Invoke(null, [Activator.CreateInstance(data, Activator.CreateInstance(author, man.EntityId, player.Identity.IdentityId), (DefinitionIdBlit)Id<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock"),
@@ -188,12 +199,15 @@ public sealed class LiveTest : IPlugin
         plugin ??= FindPlugin();
         Check("EasyWeld is loaded", plugin != null, string.Join(", ", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("EasyWeld", StringComparison.Ordinal)).Select(a => a.FullName)));
         config = plugin?.GetType().GetProperty("PluginConfig")?.GetValue(plugin);
+        crafter = plugin?.GetType().Assembly.GetType("EasyWeld.SuitCrafter");
         Say(Inv($"efficiency {MySession.Static.AssemblerEfficiencyMultiplier}, inventory {MySession.Static.CharactersInventoryMultiplier}, creative {MySession.Static.CreativeMode}, config {config != null}"));
         Check("nobody can join the test server", MyMultiplayer.Static is MyMultiplayerServerBase { IsPasswordProtected: true }, "needs a password");
         double cost = 1.5 * 30 / MySession.Static.AssemblerEfficiencyMultiplier;
 
         MyIdentity identity = Sync.Players.CreateNewIdentity("Tester");
-        player = Sync.Players.CreateNewPlayer(identity, new MyPlayer.PlayerId(Sync.MyId, 7), "Tester", true, false, true);
+        // Players who join have serial number 0. The server has no player of its own, so it must not take this one for it
+        AccessTools.Field(typeof(MyNetworkClient), "m_controlledPlayerSerialId").SetValue(Sync.Clients.LocalClient, -1);
+        player = Sync.Players.CreateNewPlayer(identity, new MyPlayer.PlayerId(Sync.MyId), "Tester", true, false, true);
         man = MyCharacter.CreateCharacter(MatrixD.CreateWorld(new Vector3D(500000, 500000, 500000)), Vector3.Zero, "Tester", null, null, null, false, identityId: identity.IdentityId, addDefaultItems: false);
         player.SpawnIntoCharacter(man);
         player.Controller.TakeControl(man);
@@ -202,7 +216,7 @@ public sealed class LiveTest : IPlugin
         new Harmony("EasyWeld.LiveTest").Patch(AccessTools.Method(typeof(MyPlayerCollection), nameof(MyPlayerCollection.RemovePlayer)), new HarmonyMethod(typeof(LiveTest), nameof(KeepTester)));
         man.OnMarkForClose += _ => Say("the character is closed by " + Environment.StackTrace);
         for (int i = 0; i < 60; i++) yield return null;
-        Check("player is online with a character", Sync.Players.GetOnlinePlayers().Any(p => p.Character == man), $"dead {man.IsDead}, steam id {man.ControlSteamId == Sync.MyId}");
+        Check("player is online with a character", Sync.Players.GetOnlinePlayers().Any(p => p.Character == man) && MySession.Static.LocalHumanPlayer == null, $"dead {man.IsDead}, steam id {man.ControlSteamId == Sync.MyId}");
 
         // The mod has cheap recipes for steel plates. All checks below expect the price of the vanilla one
         string picked = MyDefinitionManager.Static.TryGetBlueprintDefinitionByResultId(Comp("SteelPlate"))?.Id.SubtypeName;
@@ -310,8 +324,8 @@ public sealed class LiveTest : IPlugin
         Near("switched off makes nothing", 0, Stock(armor, "SteelPlate"));
         Near("switched off takes no ore", 500, Has(Ore("Iron")));
         Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500);
-        foreach (object _ in Click()) yield return null;
-        Check("nor for a click with a block in hand", man.CurrentWeapon != null && Has(Ore("Iron"), 500), $"holding {Holding()}, {Contents()}");
+        foreach (object _ in Refill()) yield return null;
+        Check("nor for a player who keeps parts", Has(Ore("Iron"), 500), Contents());
         Hold(null);
         Set("OreCost", 3f); Set("Enabled", true);
         for (int i = 0; i < 30; i++) yield return null;
@@ -338,8 +352,8 @@ public sealed class LiveTest : IPlugin
         armor.MoveItemsToConstructionStockpile(suit);
         Near("creative tools use no ore", 500, Has(Ore("Iron")));
         Hold(placer); Give(Gun("Welder4Item"), 1); Give(Ore("Iron"), 500);
-        foreach (object _ in Click()) yield return null;
-        Check("nor for a click with a block in hand", man.CurrentWeapon != null && Has(Ore("Iron"), 500), $"holding {Holding()}, {Contents()}");
+        foreach (object _ in Refill()) yield return null;
+        Check("nor for a player who keeps parts and has them", Has(Ore("Iron"), 500), Contents());
         MySession.Static.EnableCreativeTools(Sync.MyId, false);
         Hold(null);
 
@@ -357,25 +371,45 @@ public sealed class LiveTest : IPlugin
 
         Hold(placer); Give(Ore("Iron"), 500);
         Say("holding " + (man.CurrentWeapon as MyEntity)?.GetType().Name);
-        foreach (object _ in Click()) yield return null;
-        Check("a click with a block in hand but no welder makes nothing", starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), Contents());
+        foreach (object _ in Refill()) yield return null;
+        Check("keeping parts without a welder makes nothing", starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), Contents());
         Give(Gun("WelderItem"), 1);
         for (int i = 0; i < 120; i++) yield return null;
         Check("holding a block makes nothing", starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500) && !CanPlace("LargeBlockArmorBlock"), Contents());
         foreach (object _ in Click()) yield return null;
-        Check("a click that the player's game refused makes one of each starter part", starters.All(s => Has(Comp(s), 1)) && CanPlace("LargeBlockArmorBlock"), Contents());
+        Check("nor does a click that the player's game refused", man.CurrentWeapon != null && starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), $"holding {Holding()}, {Contents()}");
+        foreach (object _ in Refill()) yield return null;
+        Check("keeping parts makes one of each starter part", starters.All(s => Has(Comp(s), 1)) && CanPlace("LargeBlockArmorBlock"), Contents());
         Near("for their ore", 500 - starterOre, Has(Ore("Iron")));
-        foreach (object _ in Click()) yield return null;
-        Near("another click makes no more", 500 - starterOre, Has(Ore("Iron")));
+        foreach (object _ in Refill()) yield return null;
+        Near("and no more", 500 - starterOre, Has(Ore("Iron")));
+
+        // 7a0 none are made while welding, as the game would move them into the block
+        Hold(Gun("WelderItem")); Give(Ore("Iron"), 500);
+        for (int i = 0; i < 60; i++) yield return null;
+        man.BeginShoot(MyShootActionEnum.PrimaryAction);
+        ToggleParts();
+        for (int i = 0; i < 70; i++) yield return null;
+        held = man.IsShooting(MyShootActionEnum.PrimaryAction);
+        Check("no parts are kept while the trigger of a welder is held", held && starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), Contents());
+        man.EndShootSync(MyShootActionEnum.PrimaryAction);
+        for (int i = 0; i < 70; i++) yield return null;
+        ToggleParts();
+        Check("and they are after it", starters.All(s => Has(Comp(s), 1)), Contents());
 
         // 7a a block is really placed during the click, the way a player's game asks for it
         MyCubeGrid built = Block<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock").CubeGrid;
-        foreach ((int plates, int left, double price) in new[] { (1, 1, cost), (5, 4, 0d) })
+        foreach ((bool on, int plates, int left, double price) in new[] { (false, 1, 0, 0d), (true, 1, 1, cost), (true, 5, 4, 0d) })
         {
             Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500); Give(Comp("SteelPlate"), plates);
             int size = built.BlocksCount;
-            foreach (object _ in Click(() => Place(built, new Vector3I(size, 0, 0)))) yield return null;
-            Near(Inv($"with {plates} plates in the suit the block is placed"), size + 1, built.BlocksCount);
+            foreach (object _ in Click(() =>
+            {
+                if (on) ToggleParts();
+                Place(built, new Vector3I(size, 0, 0));
+                if (on) ToggleParts();
+            })) yield return null;
+            Near(Inv($"keeping parts {on}, with {plates} plates in the suit the block is placed"), size + 1, built.BlocksCount);
             Near("the suit then has", left, Has(Comp("SteelPlate")));
             Near("the ore left is", 500 - price, Has(Ore("Iron")));
             Check("no other part is made", starters.Skip(1).All(s => Has(Comp(s)) == 0), Contents());
@@ -384,30 +418,21 @@ public sealed class LiveTest : IPlugin
         for (int i = 0; i < 30; i++) yield return null;
 
         // 7a2 the first block of a new grid. The button is released before the game has made the grid
-        Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500); Give(Comp("SteelPlate"), 1);
-        int grids = Grids();
-        foreach (object _ in Click(PlaceNewGrid)) yield return null;
-        for (int i = 0; i < 60; i++) yield return null;
-        Near("a new grid is placed", grids + 1, Grids());
-        Check("its plate is made again and no other part", Has(Comp("SteelPlate"), 1) && starters.Skip(1).All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500 - cost), Contents());
-
-        // 7a3 another tool picked with the button pressed, and then the other button
-        Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500);
-        man.BeginShoot(MyShootActionEnum.PrimaryAction);
-        man.SwitchToWeapon(null, false);
-        man.SwitchToWeapon(placer, false);
-        man.BeginShoot(MyShootActionEnum.SecondaryAction);
-        man.EndShootSync(MyShootActionEnum.SecondaryAction);
-        Check("the other button makes nothing", man.CurrentWeapon != null && starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), $"holding {Holding()}, {Contents()}");
-        for (int i = 0; i < 40; i++) yield return null;
-
-        Hold(Gun("AngleGrinderItem")); Give(Gun("Welder4Item"), 1); Give(Ore("Iron"), 500);
-        foreach (object _ in Click()) yield return null;
-        Check("a click with a grinder makes nothing", InHand(Gun("AngleGrinderItem")) && starters.All(s => Has(Comp(s)) == 0), $"holding {Holding()}, suit: {Contents()}");
+        foreach (bool on in new[] { false, true })
+        {
+            Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500); Give(Comp("SteelPlate"), 1);
+            int grids = Grids();
+            if (on) ToggleParts();
+            foreach (object _ in Click(() => PlaceNewGrid(on ? 100 : 50))) yield return null;
+            for (int i = 0; i < 60; i++) yield return null;
+            if (on) ToggleParts();
+            Near("a new grid is placed", grids + 1, Grids());
+            Check(on ? "keeping parts makes its plate again" : "and nothing is made without that", starters.All(s => Has(Comp(s), on ? 1 : 0)) && Has(Ore("Iron"), on ? 500 - starterOre : 500), Contents());
+        }
 
         // 7b with a block in hand the best welder in the suit counts, also when it isn't the first
         Hold(placer); Give(Gun("WelderItem"), 1); Give(Gun("Welder4Item"), 1); Give(Gun("Welder2Item"), 1); Give(Ore("Iron"), 100); Give(Ore("Silicon"), 100);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Near("the best welder in the suit decides", 1, Has(Comp("BulletproofGlass")));
 
         // 7b3 pointing at a block makes nothing. Only welding does
@@ -445,8 +470,8 @@ public sealed class LiveTest : IPlugin
             Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 100);
             foreach (MyDefinitionId id in others.Concat(more).Take(stacks - 2)) Give(id, 1);
             Near("stacks with a block in hand", stacks, suit.ItemCount);
-            foreach (object _ in Click()) yield return null;
-            Near("a click then makes", plates, Has(Comp("SteelPlate")));
+            foreach (object _ in Refill()) yield return null;
+            Near("keeping parts then makes", plates, Has(Comp("SteelPlate")));
             Near("which leaves this many stacks", stacks + plates, suit.ItemCount);
         }
 
@@ -468,7 +493,7 @@ public sealed class LiveTest : IPlugin
         for (int i = 0; i < 30; i++) yield return null;
         Hold(placer); Give(Gun("Welder4Item"), 1);
         foreach ((string ore, int amount) in new[] { ("Iron", 100), ("Nickel", 50), ("Cobalt", 50), ("Magnesium", 1000) }) Give(Ore(ore), amount);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Near("the welder makes a Prototech Panel", 1, Has(Comp("PrototechPanel")));
         Near("for the ore of its full recipe", 100 - 1.5 * 35 / 0.7, Has(Ore("Iron")));
         for (int i = 0; i < lists.Length; i++) Set(ListOptions[i], lists[i]);
@@ -479,13 +504,13 @@ public sealed class LiveTest : IPlugin
         double fill = Math.Floor((double)suit.ComputeAmountThatFits(Ore("Iron")));
         Give(Ore("Iron"), fill);
         int floating = MyEntities.GetEntities().OfType<MyFloatingObject>().Count();
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         double after = Has(Ore("Iron"));
         double paid = new[] { ("SteelPlate", 21), ("InteriorPlate", 3), ("Construction", 8), ("Girder", 6), ("SmallTube", 5) }.Sum(p => Has(Comp(p.Item1)) * p.Item2 * 1.5 / 0.7 / MySession.Static.AssemblerEfficiencyMultiplier);
         Say(Inv($"full suit with {fill} ore: {Contents()}, volume {suit.CurrentVolume}/{suit.MaxVolume}"));
         Near("full suit: ore taken matches the parts made", fill - paid, after);
         Check("full suit: every part is there", starters.All(s => Has(Comp(s), 1)), Contents());
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Near("full suit: ore stays put afterwards", after, Has(Ore("Iron")));
         Near("nothing dropped on the ground", floating, MyEntities.GetEntities().OfType<MyFloatingObject>().Count());
 
@@ -494,12 +519,12 @@ public sealed class LiveTest : IPlugin
         Give(Ore("Iron"), starterOre + 100);
         Give(Ore("Stone"), Math.Floor((double)suit.ComputeAmountThatFits(Ore("Stone"))));
         double most = starters.Sum(s => MyDefinitionManager.Static.GetPhysicalItemDefinition(Comp(s)).Volume);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Check("full of stone: every part is there", starters.All(s => Has(Comp(s), 1)), Contents());
         Near("for their ore", 100, Has(Ore("Iron")));
         Check("and the suit is over its limit by no more than them", (double)(suit.CurrentVolume - suit.MaxVolume) <= most, Inv($"volume {suit.CurrentVolume}/{suit.MaxVolume}"));
         suit.RemoveItemsOfType(1, Comp("InteriorPlate"));
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Near("a used one is made again, but no more", 1, Has(Comp("InteriorPlate")));
 
         // 8c the search box of the component lists, asked the way Quasar does
@@ -602,7 +627,7 @@ public sealed class LiveTest : IPlugin
         Near("a mod's part that is on no list is not made", 0, Stock(modBlock, "EWTestPlate"));
         Near("the block's vanilla plates are", 3, Stock(modBlock, "SteelPlate"));
         Hold(placer); Give(Gun("Welder4Item"), 1); Give(Ore("EWTestium"), 200); Give(Ore("Iron"), 200);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Check("nor made for the suit", starters.All(s => Has(Comp(s), 1)) && Has(Comp("EWTestPlate")) == 0, Contents());
         Check("so the mod's block can't be placed", !CanPlace("EWTestBlock"), Contents());
 
@@ -613,7 +638,7 @@ public sealed class LiveTest : IPlugin
         modBlock.MoveItemsToConstructionStockpile(suit);
         Near("a welder below the one with the list can't make it", 0, Stock(modBlock, "EWTestPlate"));
         Hold(placer); Give(Gun("Welder2Item"), 1); Give(Ore("EWTestium"), 200); Give(Ore("Iron"), 200);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Check("nor make it for the suit", starters.All(s => Has(Comp(s), 1)) && Has(Comp("EWTestPlate")) == 0, Contents());
         Hold(Gun("Welder3Item")); Give(Ore("EWTestium"), 200); Give(Ore("Iron"), 200);
         modBlock = Block<MyObjectBuilder_CubeBlock>("EWTestBlock");
@@ -623,8 +648,8 @@ public sealed class LiveTest : IPlugin
         Near("and iron", 200 - modPlates * ironOre - 3 * cost, Has(Ore("Iron")));
 
         Hold(placer); Give(Gun("Welder4Item"), 1); Give(Ore("EWTestium"), 200); Give(Ore("Iron"), 200);
-        foreach (object _ in Click()) yield return null;
-        Check("a click makes the mod's part too", starters.All(s => Has(Comp(s), 1)) && Has(Comp("EWTestPlate"), 1), Contents());
+        foreach (object _ in Refill()) yield return null;
+        Check("keeping parts makes the mod's part too", starters.All(s => Has(Comp(s), 1)) && Has(Comp("EWTestPlate"), 1), Contents());
         Near("for the mod's ore", 200 - testOre, Has(Ore("EWTestium")));
         Hold(Gun("Welder4Item")); Give(Ore("EWTestium"), 200); Give(Ore("Iron"), 200);
         head = man.GetHeadMatrix(true);
@@ -636,12 +661,12 @@ public sealed class LiveTest : IPlugin
         man.EndShootSync(MyShootActionEnum.PrimaryAction);
         Check("holding the trigger welds the mod's block from ore", modBlock.IsFullIntegrity, Inv($"integrity {before} to {modBlock.Integrity} of {modBlock.MaxIntegrity}, suit: {Contents()}"));
 
-        // 11 after a click, every block whose first component ore can make can be placed
+        // 11 with the parts kept, every block whose first component ore can make can be placed
         Hold(placer); Give(Gun("Welder4Item"), 1);
         foreach (string ore in new[] { "Iron", "Nickel", "Silicon", "Cobalt", "EWTestium" }) Give(Ore(ore), 100);
         Check("the mod's block can't be placed before the part is made", !CanPlace("EWTestBlock"), Contents());
-        foreach (object _ in Click()) yield return null;
-        Check("a click is enough to place the mod's block", CanPlace("EWTestBlock"), Contents());
+        foreach (object _ in Refill()) yield return null;
+        Check("and can with it", CanPlace("EWTestBlock"), Contents());
         List<MyCubeBlockDefinition> blocks = MyDefinitionManager.Static.GetAllDefinitions().OfType<MyCubeBlockDefinition>().Where(b => b.Public && b.AvailableInSurvival && b.Components?.Length > 0).ToList();
         var refused = blocks.Where(b => !CanPlace(b)).GroupBy(b => b.Components[0].Definition.Id.SubtypeName, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         string[] offered = ["EWTestPlate", .. ListOptions.SelectMany(l => (List<string>)config.GetType().GetProperty(l).GetValue(config))];
@@ -651,7 +676,7 @@ public sealed class LiveTest : IPlugin
         Set("ProficientWelder", new List<string> { "EWWeightless", "EWCrate" });
         for (int i = 0; i < 30; i++) yield return null;
         Hold(placer); Give(Gun("Welder3Item"), 1); Give(Ore("EWTestium"), 1000);
-        foreach (object _ in Click()) yield return null;
+        foreach (object _ in Refill()) yield return null;
         Check("a part without mass is made", Has(Comp("EWWeightless"), 1) && CanPlace("EWWeightlessBlock"), Contents());
         Near("a part that becomes a block item takes no ore", 900, Has(Ore("EWTestium")));
 
@@ -668,11 +693,10 @@ public sealed class LiveTest : IPlugin
         Check("and it is without that plugin", Stock(armor, "SteelPlate") > 0, Contents());
 
         // 14 an error stops nothing
-        Type crafter = plugin.GetType().Assembly.GetType("EasyWeld.SuitCrafter");
         foreach ((string method, Type[] parameters) in new[]
         {
             ("FillStockpile", new[] { typeof(MySlimBlock), typeof(MyConstructionStockpile), typeof(MyInventoryBase) }),
-            ("PlacingEnded", [typeof(MyCharacter)]),
+            ("MakeForSuit", [typeof(MyCharacter), typeof(int), typeof(IEnumerable<string>)]),
             ("BlockPlaced", [typeof(MyCharacter), typeof(IEnumerable<string>)]),
             ("FindProjectedBlock", [typeof(MyCasterComponent), typeof(float)]), // of the game. .NET can build the plugin's own method into its caller
         })
@@ -680,7 +704,7 @@ public sealed class LiveTest : IPlugin
             MethodInfo target = AccessTools.Method(method == "FindProjectedBlock" ? typeof(MyWelder) : crafter, method, parameters);
             harmony.Patch(target, new HarmonyMethod(typeof(LiveTest), nameof(Break)));
             armor = Block<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock");
-            bool placing = method is "PlacingEnded" or "BlockPlaced";
+            bool placing = method is "MakeForSuit" or "BlockPlaced";
             Hold(placing ? placer : Gun("WelderItem"));
             if (placing) Give(Gun("WelderItem"), 1);
             Give(Ore("Iron"), 500);
@@ -689,6 +713,7 @@ public sealed class LiveTest : IPlugin
                 for (int i = 0; i < 60; i++) yield return null; // the welder has no power right after it is taken in hand
             int brokenBefore = broken;
             if (method == "FillStockpile") armor.MoveItemsToConstructionStockpile(suit);
+            else if (method == "MakeForSuit") foreach (object _ in Refill()) yield return null;
             else foreach (object _ in Click(method == "BlockPlaced" ? () => Place(armor.CubeGrid, new Vector3I(1, 0, 0)) : null, 30)) yield return null;
             harmony.Unpatch(target, HarmonyPatchType.All, harmony.Id);
             Check($"an error in {method} makes nothing and costs nothing", broken > brokenBefore && Stock(armor, "SteelPlate") == 0 && starters.All(s => Has(Comp(s)) == 0) && Has(Ore("Iron"), 500), Inv($"{broken - brokenBefore} errors, {Stock(armor, "SteelPlate")} plates, {Contents()}"));
@@ -697,8 +722,8 @@ public sealed class LiveTest : IPlugin
             armor.MoveItemsToConstructionStockpile(suit);
             Check($"and the plugin works on its own after {method} failed", Stock(armor, "SteelPlate") > 20, Contents());
             Hold(placer); Give(Gun("WelderItem"), 1); Give(Ore("Iron"), 500);
-            foreach (object _ in Click()) yield return null;
-            Check("also for placing", starters.All(s => Has(Comp(s), 1)), Contents());
+            foreach (object _ in Refill()) yield return null;
+            Check("also for keeping parts", starters.All(s => Has(Comp(s), 1)), Contents());
         }
 
         // 15 recipes that can't be read leave the old ones in use, and are read again ten seconds later

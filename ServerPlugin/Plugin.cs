@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using EasyWeld.Patches;
 using HarmonyLib;
+using PluginSdk.Commands;
 using PluginSdk.Config;
 using PluginSdk.Logging;
 using Sandbox.Game.World;
@@ -31,13 +31,7 @@ public sealed class Plugin : IPlugin
     // Ten seconds, for a settings file that is broken or open in another program, and for a world whose recipes can't be read
     private const int RetryTicks = 600;
 
-    // Each group works on its own, but only as a whole
-    private static readonly Type[][] Patches =
-    [
-        [typeof(StockpilePatch)],
-        [typeof(ProjectionPatch)],
-        [typeof(PlacingStartPatch), typeof(PlacingEndPatch), typeof(NewGridPatch), typeof(BlockPlacedPatch)],
-    ];
+    private static readonly Type[] Patches = [typeof(StockpilePatch), typeof(ProjectionPatch), typeof(BlockPlacedPatch)];
 
     private static readonly Logger Log = Logger.Create(Name);
 
@@ -87,25 +81,26 @@ public sealed class Plugin : IPlugin
 #endif
 
         var harmony = new Harmony(HarmonyId);
-        foreach (Type[] group in Patches)
+        foreach (Type patch in Patches)
         {
-            int working = patches.Count;
             try
             {
-                foreach (Type patch in group)
-                {
-                    PatchClassProcessor processor = harmony.CreateClassProcessor(patch);
-                    processor.Patch();
-                    patches.Add(processor);
-                }
+                PatchClassProcessor processor = harmony.CreateClassProcessor(patch);
+                processor.Patch();
+                patches.Add(processor);
             }
             catch (Exception e)
             {
-                foreach (PatchClassProcessor processor in patches.Skip(working))
-                    processor.Unpatch();
-                patches.RemoveRange(working, patches.Count - working);
-                Log.Critical($"Could not change the game for {group[0].Name}, probably after a game update. The rest of {Name} works on", e);
+                Log.Critical($"Could not change the game for {patch.Name}, probably after a game update. The rest of {Name} works on", e);
             }
+        }
+        try
+        {
+            ServerCommands.Register(typeof(Plugin).Assembly, typeof(PartsCommand));
+        }
+        catch (Exception e)
+        {
+            Log.Error("The chat command !easyweld does not work. Everything else does", e);
         }
         Log.Info("Loaded");
     }
@@ -121,6 +116,7 @@ public sealed class Plugin : IPlugin
             if (configUnreadable && !configUnsaved && readDelay-- <= 0)
                 ReadConfigAgain();
             RefreshTable();
+            SuitCrafter.KeepParts();
         }
         catch (Exception e)
         {

@@ -4,11 +4,13 @@ using System.IO;
 using System.Reflection;
 using EasyWeld.Patches;
 using HarmonyLib;
+using PluginSdk.Commands;
 using PluginSdk.Config;
 using PluginSdk.Logging;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Weapons;
 using VRage.FileSystem;
+using VRage.Game.ModAPI;
 using Xunit;
 
 namespace EasyWeld.Tests;
@@ -231,10 +233,7 @@ public sealed class PluginTests : IDisposable
         [
             AccessTools.Method(typeof(MySlimBlock), nameof(MySlimBlock.MoveItemsToConstructionStockpile)),
             AccessTools.Method(typeof(MyWelder), nameof(MyWelder.Shoot)),
-            AccessTools.Method(typeof(MyEngineerToolBase), nameof(MyEngineerToolBase.BeginShoot)),
-            AccessTools.Method(typeof(MyBlockPlacerBase), nameof(MyBlockPlacerBase.EndShoot)),
             BlockPlacedPatch.TargetMethod(),
-            .. NewGridPatch.TargetMethods(),
         ];
         plugin.Init(null);
         Assert.All(changed, method => Assert.Equal(Plugin.HarmonyId, Assert.Single(Harmony.GetPatchInfo(method).Postfixes).owner));
@@ -249,15 +248,64 @@ public sealed class PluginTests : IDisposable
     {
         plugin.Init(null);
         SuitCrafter.Table = ConversionTable.Create(new EasyWeldConfig(), Recipes.Refinery, Recipes.Find, _ => 3, [], _ => { });
-        SuitCrafter.Clicked.Add(1);
+        SuitCrafter.ToggleParts(1);
         plugin.Dispose();
         Assert.Null(SuitCrafter.Table);
-        Assert.Empty(SuitCrafter.Clicked);
+        Assert.Empty(SuitCrafter.KeepingParts);
 
         File.Delete(path);
         plugin.PluginConfig.OreCost = 5;
         plugin.Dispose(); // saves what changed
         Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void EveryPlayerCanSwitchTheirPartsOnAndOffInChat()
+    {
+        var host = new Host();
+        ICommandRegistrar before = ServerCommands.Registrar;
+        ServerCommands.Registrar = host;
+        try
+        {
+            plugin.Init(null);
+        }
+        finally
+        {
+            ServerCommands.Registrar = before;
+        }
+        var chat = new CommandDispatcher(host.Commands);
+        var replies = new Replies();
+        chat.Handle("!easyweld", new CommandCaller(1, 0, "Player", MyPromoteLevel.None), replies);
+        Assert.Contains("switched off", Assert.Single(replies.Texts), StringComparison.Ordinal); // no world yet
+        Assert.Empty(SuitCrafter.KeepingParts);
+
+        replies.Texts.Clear();
+        SuitCrafter.Table = ConversionTable.Create(new EasyWeldConfig(), Recipes.Refinery, Recipes.Find, _ => 3, [], _ => { });
+        Assert.True(chat.Handle("!easyweld", new CommandCaller(1, 0, "Player", MyPromoteLevel.None), replies));
+        Assert.Equal(1ul, Assert.Single(SuitCrafter.KeepingParts));
+        chat.Handle("!easyweld", new CommandCaller(2, 0, "Other", MyPromoteLevel.None), replies);
+        chat.Handle("!easyweld", new CommandCaller(1, 0, "Player", MyPromoteLevel.None), replies);
+        Assert.Equal(2ul, Assert.Single(SuitCrafter.KeepingParts));
+        Assert.Equal(["On", "On", "Off"], replies.Texts.ConvertAll(text => text.Split('.')[0]));
+        SuitCrafter.ForgetWorld();
+        Assert.Empty(SuitCrafter.KeepingParts);
+    }
+
+    private sealed class Host : ICommandRegistrar
+    {
+        public CommandRegistry Commands { get; } = new();
+        public void Register(Assembly assembly) => Commands.RegisterAssembly(assembly);
+        public void Register(Assembly assembly, params Type[] moduleTypes)
+        {
+            foreach (Type module in moduleTypes)
+                Commands.RegisterModule(module, assembly.GetName().Name);
+        }
+    }
+
+    private sealed class Replies : ICommandResponder
+    {
+        public List<string> Texts { get; } = [];
+        public void Send(in CommandReply reply, in CommandCaller caller) => Texts.Add(reply.Text);
     }
 
     private static FieldInfo PrivateField(string name) =>

@@ -3,7 +3,7 @@
 A server plugin for Space Engineers 1, for dedicated servers that run [Magnetar](https://github.com/CometWorks/magnetar).
 
 When a player welds a block by hand and the suit has the ore but not the components, the welder makes them on the spot.
-Blocks can be placed with nothing but ore and a welder in the suit, too. Players install nothing.
+Players who want it can also place blocks with nothing but ore and a welder in the suit. Players install nothing.
 
 - [What it does](#what-it-does)
 - [Known limits](#known-limits)
@@ -28,19 +28,21 @@ into the block, as far as the ore goes. If there is too little ore, it goes into
 
 Each welder also makes everything the ones above it can.
 
-**Placing.** Holding a block, or scrolling through blocks, makes nothing. Clicking to place one does. The game only lets
-a player place a block with its first component in the suit, checks that on the player's own computer, and doesn't tell
-the server which block was refused. So a first click without the component makes one of each component that blocks start
-with, and the next click places the block. From then on, each placed block's component is made again when it was the
-last one, so one click is enough. Welding uses the components in the suit first, so after a weld the next click may have
-to make it again.
+**Placing.** The game only lets a player place a block with its first component in the suit, and checks that on the player's own
+computer. A player who types `!easyweld` in chat always has one of each component that blocks start with in the suit, made from
+ore. So any such block can be placed with nothing but ore and a welder in the suit. The component of a placed block is made
+again at once, and one used in another way about a second later, but not while the player holds the trigger of a welder.
+
+It is off by default, and then placing works as in the plain game: nothing is made for the suit. Each player switches it on
+and off for themselves with the same command. It is not saved, so after a restart of the server it is off again. Components
+that are in the suit when it is switched off stay there.
 
 **Projected blocks.** While the trigger of a welder is held on a projected block, the welder makes that block's first
 component, which the game needs in the suit to start it. The rest goes straight into the block, as for any other.
 
 Of the components in the lists above, vanilla blocks start with a Steel Plate, Interior Plate, Construction Comp., Girder
 or Small Steel Tube, and with Bulletproof Glass, which takes the Proficient Welder. Components from mods join them when
-they are in a welder's list. While placing blocks, the best welder in the suit decides what can be made. Without a
+they are in a welder's list. For placing, the best welder in the suit decides what can be made. Without a
 welder in the suit, nothing is made. These components also go into a full suit, but never add a stack to a suit that
 has 30.
 
@@ -52,15 +54,16 @@ Ship welders, welders from mods and creative mode work as they do without the pl
 ## Known limits
 
 - The player's own game can show a missing component for a moment when a weld starts, as it doesn't know that the server makes it.
-- The first click to place a block shows a missing component and only makes it. The same goes for a click made before the last
-  block's component is back in the suit.
-- A click that places nothing, for example where the block doesn't fit, makes the components as well.
+- Without `!easyweld`, a player who has only ore can't place a block. The player's own game refuses the click and doesn't
+  tell the server which block it was, so the server can't make the right component.
+- In a Quasar cluster, `!easyweld` counts for the server the player typed it on. After a move to another one it is off.
+- A click made before the last block's component is back in the suit shows a missing component.
 - A suit with more than 30 stacks of items is left alone until it has fewer. Such a player welds and builds as in the plain game.
   With exactly 30, no component for placing blocks is made.
 - When a world is loaded, or a player switches to another character model, the game deletes what does not fit into the suit,
   starting at the end. For a suit that such components took over its limit, those are normally these components, unless the
   player sorted the suit.
-- A player can put the components made for placing into a container and gets new ones for ore, without a refinery or an assembler.
+- A player who keeps parts can put them into a container and gets new ones for ore, without a refinery or an assembler.
 
 ## Installing
 
@@ -174,7 +177,7 @@ doesn't work. When a mod adds a second recipe for a component, the one marked as
 block can use, or only one that players can't build, never do.
 
 The lists also decide which blocks players can place from ore. A block can only be placed with its first component in
-the suit, so a click to place one makes the listed components that blocks start with. `SteelPlate`, `InteriorPlate`,
+the suit, and `!easyweld` keeps the listed components that blocks start with there. `SteelPlate`, `InteriorPlate`,
 `Construction` and `Girder` cover nearly all vanilla blocks. For a block from a mod, add its first component to a list.
 Every such component takes some room and ore in the suit. A component that a mod turns into a block item in the
 inventory is not made there.
@@ -191,9 +194,10 @@ inventory is not made there.
 | `Could not save ... EasyWeld.cfg, ...` | Another program has the settings file open, or the server may not write to it. The plugin tries again every ten seconds and logs when it worked |
 | `Could not list the components for the settings` | The search box in Quasar finds nothing until a setting is changed or a world is loaded. Subtypes can still be typed, and welding is not affected. The error follows it in the log |
 | `'Name' is skipped: its recipe can't be read, ...` | A mod's recipe is broken. All other components still work |
-| `Making components for a block failed`, `Making components for placing a block failed`, `Making a component for a projected block failed`, `Making the component of a placed block again failed` | Something went wrong for one player, and the plugin goes on. The error follows it in the log, at most once a minute |
+| `Making components for a block failed`, `Making components for placing blocks failed`, `Making a component for a projected block failed`, `Making the component of a placed block again failed` | Something went wrong for one player, and the plugin goes on. The error follows it in the log, at most once a minute |
 | `Could not work out what the welders can make, ...` | The recipes could not be read. The last ones that worked stay in use, and the plugin tries again every ten seconds |
 | `Parts can't be put into a full suit, ...` | Probably a game update. A full suit gets no parts. Look for a new version of the plugin |
+| `The chat command !easyweld does not work. ...` | Magnetar did not take the command. The error follows it in the log |
 | `Update failed` | Something went wrong outside of welding. The plugin tries again on the next update. Please report it with the error that follows |
 | `Could not change the game for ...` | Probably a game update changed what the plugin builds on. That part works as in the plain game. Look for a new version of the plugin |
 
@@ -235,11 +239,11 @@ and that build is not for older versions. A build against an older version has n
 
 ### Tests
 
-The tests cover the ore costs, the parts made for the suit, the welder lists, saving and loading the settings, what
+The tests cover the ore costs, the parts made for the suit, the chat command, the welder lists, saving and loading the settings, what
 happens after errors, and that the patches fit the installed game.
 On Windows they run on .NET Framework 4.8 and .NET 10, as the plugin does. The test of the search box is skipped when the
-installed Magnetar has none. They don't start a server. Try a change on a test server too, and placing blocks with a game
-client, as the check for that runs on the player's computer.
+installed Magnetar has none. They don't start a server. Try a change on a test server too, and `!easyweld` and placing blocks with
+a game client, as the check for that runs on the player's computer.
 
 `LiveTest` checks the plugin on a real headless server in Docker, without a player. It needs the .NET 10 SDK, Docker, bash,
 and a folder with the server's `DedicatedServer64` and `Content`, which are only read:
@@ -281,20 +285,19 @@ magnetar-hub repository. Never change `Id`.
 | `ServerPlugin/ComponentCatalog.cs` | The components that can be made from ore, for the search box in Quasar |
 | `ServerPlugin/BuildOrder.cs` | The order in which a block's missing components are made |
 | `ServerPlugin/SuitCrafter.cs` | Decides which components are made, and puts them into the block or the suit |
+| `ServerPlugin/PartsCommand.cs` | The chat command `!easyweld` |
 | `ServerPlugin/FullSuit.cs` | Puts a part into a suit without room for it |
 | `ServerPlugin/Errors.cs` | Logs errors, each at most once a minute |
 | `ServerPlugin/Patches/StockpilePatch.cs` | Runs after the game has filled a block from a suit |
-| `ServerPlugin/Patches/PlacingPatches.cs` | Run when a player clicks with a block in hand, and when a block was placed |
+| `ServerPlugin/Patches/PlacingPatches.cs` | Runs when a block was placed |
 | `ServerPlugin/Patches/ProjectionPatch.cs` | Runs while a player welds, for projected blocks |
 
 - **Welding.** The patch runs after `MySlimBlock.MoveItemsToConstructionStockpile`, which moves components from the suit into
   the block. It makes what is still missing in the order the block is built. It does nothing when another plugin stopped the
   game's method, for example to protect a grid.
-- **Placing.** `MyEngineerToolBase.BeginShoot` and `MyBlockPlacerBase.EndShoot` run on the server when a player presses and releases
-  the button, also when the player's own game refused the block. When no block was placed in between, the plugin makes one of
-  each starter component. `MySpaceBuildComponent.AfterSuccessfulBuild` runs when a block was placed and its component is taken
-  from the suit, and tells which one that was. The game makes a new grid in the background, so there `SpawnStaticGrid` and
-  `SpawnDynamicGrid` of `MyCubeBuilder` tell that the click worked.
+- **Placing.** Once a second, the plugin makes what is missing for the online players who switched it on. Their Steam IDs are only
+  kept in memory. `MySpaceBuildComponent.AfterSuccessfulBuild` runs when a block was placed and its component is taken from the
+  suit, and tells which one that was, so it is made again without the wait.
 - **Projected blocks.** `MyWelder.Shoot` runs again and again while the trigger is held. `MyWelder.FindProjectedBlock` tells
   which block the welder is on.
 - **Full suit.** The game has no public way to go over the limit of an inventory, so `FullSuit` calls the private method

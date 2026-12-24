@@ -19,9 +19,9 @@
 When a player welds a block by hand and the suit has the ore but not the components, the welder makes them on the spot.
 Better welders make more kinds of components. Ore costs half as much again as refining and assembling it by default.
 
-Blocks can be placed with nothing but ore and a welder in the suit, too. When the component a block starts with is
-missing, such as a steel plate, a click makes it from ore and the next click places the block. This also works for
-blocks from mods when their first component is in a welder's list.
+Players who type !easyweld in chat always have one of each component that blocks start with in the suit, such as a steel
+plate, made from ore. So they can place blocks with nothing but ore and a welder in the suit. It is off by default. This
+also works for blocks from mods when their first component is in a welder's list.
 
 Works with the four vanilla hand welders. Ship welders are not changed. Players need no client plugin.
 The ore cost and each welder's component list can be changed in the settings.

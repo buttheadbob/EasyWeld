@@ -36,8 +36,12 @@ internal static class SuitCrafter
 
     private static readonly Func<MyInventory, MyDefinitionId, double> AmountInSuit = (suit, ore) => (double)suit.GetItemAmount(ore);
 
-    // The characters whose player pressed the button with a block in hand, and has placed nothing since
-    internal static readonly HashSet<long> Clicked = [];
+    private const int TicksBetweenRefills = 60;
+
+    // The Steam IDs of the players who switched it on. Not saved, so it is off again after a restart
+    internal static readonly HashSet<ulong> KeepingParts = [];
+
+    private static int ticksToRefill;
 
     /// <summary>Null while the plugin is off or no world is loaded.</summary>
     public static ConversionTable Table { get; set; }
@@ -45,7 +49,7 @@ internal static class SuitCrafter
     public static void ForgetWorld()
     {
         Table = null;
-        Clicked.Clear();
+        KeepingParts.Clear();
     }
 
     /// <summary>Makes what the block still misses after the game has moved the suit's own components into it.</summary>
@@ -96,25 +100,45 @@ internal static class SuitCrafter
             MakeForSuit(character, tier, [steps[0].Definition.Id.SubtypeName]);
     }
 
-    public static void PlacingStarted(MyCharacter character) => Clicked.Add(character.EntityId);
-
-    public static void PlacingDone(MyCharacter character) => Clicked.Remove(character.EntityId);
-
-    /// <summary>Makes the component that the block was placed with again, when it was the last one.</summary>
-    public static void BlockPlaced(MyCharacter character, IEnumerable<string> used)
+    /// <summary>Switches a player's supply of starter parts on or off, and tells whether it is on now.</summary>
+    public static bool ToggleParts(ulong steamId)
     {
-        if (character.CurrentWeapon is MyBlockPlacerBase)
-            MakeForSuit(character, BestWelderIn(character.GetInventory()), used);
+        if (KeepingParts.Remove(steamId))
+            return false;
+        KeepingParts.Add(steamId);
+        return true;
     }
 
-    /// <summary>
-    /// A click that placed nothing. The player's own game refuses to place a block without its first component, and the server isn't told
-    /// which block it was. So it makes one of each component that blocks start with.
-    /// </summary>
-    public static void PlacingEnded(MyCharacter character)
+    /// <summary>Keeps one of each component that blocks start with in the suits of the players who want that.</summary>
+    public static void KeepParts()
     {
-        if (Clicked.Remove(character.EntityId) && Table is { } table)
-            MakeForSuit(character, BestWelderIn(character.GetInventory()), table.StarterParts);
+        if (KeepingParts.Count == 0 || Table is not { } table || ticksToRefill-- > 0)
+            return;
+        ticksToRefill = TicksBetweenRefills;
+        foreach (ulong steamId in KeepingParts)
+        {
+            // Not there while the player is offline
+            if (!MySession.Static.Players.TryGetPlayerById(new MyPlayer.PlayerId(steamId), out MyPlayer player) || player.Character is not { } character)
+                continue;
+            // The game moves them from the suit into the block, also for steps that can't be built yet
+            if (character.CurrentWeapon is MyWelder && character.IsShooting(MyShootActionEnum.PrimaryAction))
+                continue;
+            try
+            {
+                MakeForSuit(character, BestWelderIn(character.GetInventory()), table.StarterParts);
+            }
+            catch (Exception e)
+            {
+                Errors.Report("Making components for placing blocks failed", e);
+            }
+        }
+    }
+
+    /// <summary>Makes the component that the block was placed with again at once, so a player who keeps parts can place blocks quickly.</summary>
+    public static void BlockPlaced(MyCharacter character, IEnumerable<string> used)
+    {
+        if (KeepingParts.Contains(character.ControlSteamId) && character.CurrentWeapon is MyBlockPlacerBase)
+            MakeForSuit(character, BestWelderIn(character.GetInventory()), used);
     }
 
     private static void MakeForSuit(MyCharacter character, int tier, IEnumerable<string> parts)
