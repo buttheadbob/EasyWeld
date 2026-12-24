@@ -67,12 +67,10 @@ public sealed class ConversionTable
     internal static float OreCostOf(EasyWeldConfig config) =>
         Math.Min(Math.Max(config.OreCost, EasyWeldConfig.MinOreCost), EasyWeldConfig.MaxOreCost);
 
-    // The first components of all blocks a player can place, also those of mods. The most used come first.
-    // A mod can make the game turn a component into a block item as soon as it is in an inventory. Those can't be kept ready
+    // The first components of all blocks a player can place, also those of mods. The most used come first
     private static IEnumerable<string> FirstComponents() =>
         MyDefinitionManager.Static.GetAllDefinitions().OfType<MyCubeBlockDefinition>()
-            .Where(block => block.Public && block.AvailableInSurvival && block.Components?.Length > 0
-                && MyDefinitionManager.Static.TryGetComponentBlockDefinition(block.Components[0].Definition.Id) == null)
+            .Where(block => block.Public && block.AvailableInSurvival && block.Components?.Length > 0)
             .GroupBy(block => block.Components[0].Definition.Id.SubtypeName, StringComparer.Ordinal)
             .OrderByDescending(blocks => blocks.Count())
             .Select(blocks => blocks.Key);
@@ -91,12 +89,20 @@ public sealed class ConversionTable
                 if (string.IsNullOrEmpty(name) || table.entries.ContainsKey(name))
                     continue;
 
-                MyBlueprintDefinitionBase blueprint = findBlueprint(name);
-                OreRecipe recipe = blueprint == null ? null : OreRecipe.Create(blueprint, refinery, efficiencyOf(blueprint), oreCost);
-                if (recipe == null)
-                    warn($"'{name}' is skipped: {(blueprint == null ? "no block makes a component with that subtype" : "its recipe can't be traced back to ore")}");
-                else
-                    table.entries.Add(name, (tier, recipe));
+                try
+                {
+                    MyBlueprintDefinitionBase blueprint = findBlueprint(name);
+                    OreRecipe recipe = blueprint == null ? null : OreRecipe.Create(blueprint, refinery, efficiencyOf(blueprint), oreCost);
+                    if (recipe == null)
+                        warn($"'{name}' is skipped: {(blueprint == null ? "no block makes a component with that subtype" : "its recipe can't be traced back to ore")}");
+                    else
+                        table.entries.Add(name, (tier, recipe));
+                }
+                catch (Exception e)
+                {
+                    // A broken recipe of a mod takes no other component with it
+                    warn($"'{name}' is skipped: its recipe can't be read, {e.GetType().Name}: {e.Message}");
+                }
             }
         }
         table.StarterParts = firstComponents.Where(table.entries.ContainsKey).ToList();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using HarmonyLib;
@@ -45,11 +46,11 @@ public class ConversionTests
     }
 
     [Theory]
-    [InlineData(1f, 3f, 10.0)]
+    [InlineData(1.5f, 3f, 15.0)]
     [InlineData(2f, 3f, 20.0)]
-    [InlineData(1f, 1f, 30.0)]
+    [InlineData(2f, 1f, 60.0)]
     [InlineData(1.5f, 10f, 4.5)]
-    [InlineData(0f, 3f, 1.0)] // below the allowed range, so 0.1 counts
+    [InlineData(1f, 3f, 15.0)] // below the allowed range, so 1.5 counts
     [InlineData(1000f, 3f, 1000.0)] // above it, so 100 counts
     public void CostFollowsTheSettingAndTheServersEfficiency(float oreCost, float efficiency, double ore)
     {
@@ -120,6 +121,23 @@ public class ConversionTests
     }
 
     [Fact]
+    public void ABrokenRecipeOnlySkipsItsOwnComponent()
+    {
+        ConversionTable table = ConversionTable.Create(new EasyWeldConfig { Welder = ["Motor", "Girder"], EnhancedWelder = [], ProficientWelder = [], EliteWelder = [] },
+            Recipes.Refinery, name => name == "Motor" ? throw new InvalidOperationException("Broken") : Recipes.Find(name), _ => 3, [], warnings.Add);
+        Assert.Equal("'Motor' is skipped: its recipe can't be read, InvalidOperationException: Broken", Assert.Single(warnings));
+        Assert.NotNull(table.Find("Girder", Welder));
+    }
+
+    // The worst refinery of the game makes 0.7 ingots from an ore. Taking the part apart gives back the ingots of its recipe
+    [Fact]
+    public void NoOreCostLetsPlayersGainIngots()
+    {
+        double ore = Table(new EasyWeldConfig { OreCost = 0 }).Find("SteelPlate", Welder).Ores.Single().Value;
+        Assert.True(ore * 0.7 * 0.7 >= 21 / 3.0, ore.ToString(CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void AComponentBelongsToTheFirstWelderThatListsIt()
     {
         ConversionTable table = Table(new EasyWeldConfig { Welder = ["Girder"], EnhancedWelder = ["SteelPlate"], EliteWelder = ["SteelPlate", "Girder"] });
@@ -178,6 +196,13 @@ public class ConversionTests
         Assert.Same(added, ConversionTable.BlueprintOf([Assembler(false, vanilla, added)], _ => added)("X"));
         Assert.Same(vanilla, ConversionTable.BlueprintOf([Assembler(false, vanilla)], _ => added)("X"));
         Assert.Null(ConversionTable.BlueprintOf([Assembler(false, vanilla)], _ => added)("Y"));
+
+        // One that makes several things can't be priced, and must not take the place of one that can
+        MyBlueprintDefinition several = Recipes.Component("X", "1 Ingot/Iron");
+        several.IsPrimary = true;
+        several.Results = [Recipes.Item("1 Component/X"), Recipes.Item("1 Component/Z")];
+        added.IsPrimary = false;
+        Assert.Same(vanilla, ConversionTable.BlueprintOf([Assembler(false, several, vanilla)], _ => several)("X"));
     }
 
     [Fact]
@@ -198,32 +223,6 @@ public class ConversionTests
             new SortedSet<MyBlueprintDefinitionBase>(makes, Comparer<MyBlueprintDefinitionBase>.Create((a, b) =>
                 Array.IndexOf(makes, a).CompareTo(Array.IndexOf(makes, b)))));
         return new MyAssemblerDefinition { IgnoreEfficiencyMultiplier = ignoresEfficiency, BlueprintClasses = [blueprints] };
-    }
-
-    [Theory]
-    [InlineData(0.00037f)] // the volume of ore
-    [InlineData(1f)] // its mass
-    [InlineData(0.0123457f)]
-    public void TheRoomThatOreFreesIsNeverOverstated(float perUnit)
-    {
-        var random = new Random(1);
-        for (int run = 0; run < 20000; run++)
-        {
-            // Taken from the first stacks, as the game does
-            MyFixedPoint[] stacks = Enumerable.Range(0, random.Next(1, 6)).Select(_ => (MyFixedPoint)(random.NextDouble() * 50)).ToArray();
-            MyFixedPoint before = Room(stacks), amount = (MyFixedPoint)(random.NextDouble() * (double)stacks.Aggregate((a, b) => a + b));
-            MyFixedPoint left = amount;
-            for (int i = 0; i < stacks.Length; i++)
-            {
-                MyFixedPoint taken = MyFixedPoint.Min(left, stacks[i]);
-                stacks[i] -= taken;
-                left -= taken;
-            }
-            double freed = (double)before - (double)Room(stacks), counted = SuitCrafter.FreedRoom(amount, perUnit, stacks.Length);
-            Assert.InRange(counted, freed - 2e-5, freed);
-        }
-
-        MyFixedPoint Room(MyFixedPoint[] stacks) => stacks.Aggregate((MyFixedPoint)0, (sum, stack) => sum + perUnit * stack);
     }
 
     [Fact]

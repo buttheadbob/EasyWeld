@@ -25,6 +25,7 @@
     <!-- Copied next to the tests with everything they need, so the test host finds them -->
     <Reference Include="PluginSdk" HintPath="$(PluginSdkDll)" />
     <Reference Include="Sandbox.Game" HintPath="$(Dedicated64)/Sandbox.Game.dll" />
+    <Reference Include="SpaceEngineers.Game" HintPath="$(Dedicated64)/SpaceEngineers.Game.dll" />
     <Reference Include="VRage" HintPath="$(Dedicated64)/VRage.dll" />
     <Reference Include="VRage.Game" HintPath="$(Dedicated64)/VRage.Game.dll" />
     <Reference Include="VRage.Library" HintPath="$(Dedicated64)/VRage.Library.dll" />

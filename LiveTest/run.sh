@@ -32,6 +32,7 @@ prepare() {
   # printf is part of bash, so the hash is in no list of running programs either
   secret="<ServerPasswordSalt>$(head -c 16 /dev/urandom | base64)</ServerPasswordSalt><ServerPasswordHash>$(head -c 20 /dev/urandom | base64)</ServerPasswordHash>"
   { sed "/<\/MyConfigDedicated>/d" "$HERE/Server/SpaceEngineers-Dedicated.cfg" && printf '%s\n' "$secret" "</MyConfigDedicated>"; } > "$R/data/Instance/SpaceEngineers-Dedicated.cfg" &&
+  cp "$HERE/Server/config.xml" "$M/" &&
   cp "$HERE/Server/Current.xml" "$M/Profiles/" &&
   cp "$HERE/Server/sources.xml" "$M/Sources/" &&
   cp "$R/build/bin/LiveTest/release/LiveTest.dll" "$M/Local/LiveTest/" &&
@@ -41,7 +42,9 @@ prepare() {
   cp "$HERE/../ServerPlugin/Patches/"*.cs "$E/ServerPlugin/Patches/" || return 1
   # The server writes to its own folder
   cp -r "$S/DedicatedServer64" "$R/" || return 1
-  [ -z "$PLUGINS" ] || { cp -r "$PLUGINS/GitHub" "$M/" && cp -r "$PLUGINS/Sources/Hubs" "$M/Sources/"; }
+  # Magnetar asks GitHub for newer plugins, unless it did so in the last hours
+  [ -z "$PLUGINS" ] || { cp -r "$PLUGINS/GitHub" "$M/" && cp -r "$PLUGINS/Sources/Hubs" "$M/Sources/" &&
+    sed -i "s#<Branch>main</Branch>#&<LastCheck>$(date -u +%Y-%m-%dT%H:%M:%SZ)</LastCheck>#" "$M/Sources/sources.xml"; }
 }
 prepare || { echo "could not prepare $R"; exit 1; }
 

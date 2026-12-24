@@ -6,7 +6,11 @@ namespace EasyWeld;
 /// <summary>Plugin settings. Each welder also makes everything the welders before it can.</summary>
 public class EasyWeldConfig : PluginConfig
 {
-    public const float MinOreCost = 0.1f;
+    /// <summary>
+    /// Taking a part apart gives its ingots back. The Basic Refinery makes 0.7 ingots from an ore, so below 1 / 0.7 = 1.43 a player
+    /// would get more ingots by making parts and taking them apart than by refining the ore.
+    /// </summary>
+    public const float MinOreCost = 1.5f;
     public const float MaxOreCost = 100f;
     public const float DefaultOreCost = 1.5f;
 
@@ -16,7 +20,7 @@ public class EasyWeldConfig : PluginConfig
     [BoolOption("Let hand welders make missing components from ore in the suit")]
     public bool Enabled { get; set => SetField(ref field, value); } = true;
 
-    [FloatOption(MinOreCost, MaxOreCost, "Ore cost compared with a refinery and an assembler. 1 is the same cost, 1.5 needs half as much ore again")]
+    [FloatOption(MinOreCost, MaxOreCost, "Ore cost compared with a refinery and an assembler. 1.5 needs half as much ore again, 2 needs twice as much")]
     public float OreCost { get; set => SetField(ref field, value); } = DefaultOreCost;
 
     [ListOption(description: "Component subtypes the Welder can make from ore")]

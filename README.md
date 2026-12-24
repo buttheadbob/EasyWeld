@@ -28,12 +28,21 @@ into the block, as far as the ore goes. If there is too little ore, it goes into
 
 Each welder also makes everything the ones above it can.
 
-**Placing.** The game only lets a player place a block with its first component in the suit, and checks that on the
-player's own computer. So while the player holds a block or a welder, the server keeps one of each component that blocks
-start with in the suit. A used one is replaced at once, or when the welder stops if it is working. Without mods those are
-Steel Plate, Interior Plate, Construction Comp., Girder and Small Steel Tube, and Bulletproof Glass from the Proficient
-Welder on. Components from mods join them when they are in a welder's list. While holding a block, the best welder in the
-suit decides what can be made. Without a welder in the suit, nothing is made.
+**Placing.** Holding a block, or scrolling through blocks, makes nothing. Clicking to place one does. The game only lets
+a player place a block with its first component in the suit, checks that on the player's own computer, and doesn't tell
+the server which block was refused. So a first click without the component makes one of each component that blocks start
+with, and the next click places the block. From then on, each placed block's component is made again when it was the
+last one, so one click is enough. Welding uses the components in the suit first, so after a weld the next click may have
+to make it again.
+
+**Projected blocks.** While the trigger of a welder is held on a projected block, the welder makes that block's first
+component, which the game needs in the suit to start it. The rest goes straight into the block, as for any other.
+
+Of the components in the lists above, vanilla blocks start with a Steel Plate, Interior Plate, Construction Comp., Girder
+or Small Steel Tube, and with Bulletproof Glass, which takes the Proficient Welder. Components from mods join them when
+they are in a welder's list. While placing blocks, the best welder in the suit decides what can be made. Without a
+welder in the suit, nothing is made. These components also go into a full suit, but never add a stack to a suit that
+has 30.
 
 **Cost.** The ore a refinery and an assembler would need on that server, times the Ore Cost setting. At the default of 1.5
 and 3x assembler efficiency, a Steel Plate costs 15 Iron Ore.
@@ -42,12 +51,16 @@ Ship welders, welders from mods and creative mode work as they do without the pl
 
 ## Known limits
 
-- The player's game does not know about the ore, so it can show a missing component for a moment at the start of a weld.
-- A player who places blocks very quickly can be faster than the server makes the next part.
-- A completely full suit may have no room for a part.
-- On a block that waits for an ore the player lacks, every new pull of the trigger can put one of each part kept in the suit
-  into a later step.
-- A player can put the parts that are kept ready into a container and gets new ones for ore, without a refinery or an assembler.
+- The player's own game can show a missing component for a moment when a weld starts, as it doesn't know that the server makes it.
+- The first click to place a block shows a missing component and only makes it. The same goes for a click made before the last
+  block's component is back in the suit.
+- A click that places nothing, for example where the block doesn't fit, makes the components as well.
+- A suit with more than 30 stacks of items is left alone until it has fewer. Such a player welds and builds as in the plain game.
+  With exactly 30, no component for placing blocks is made.
+- When a world is loaded, or a player switches to another character model, the game deletes what does not fit into the suit,
+  starting at the end. For a suit that such components took over its limit, those are normally these components, unless the
+  player sorted the suit.
+- A player can put the components made for placing into a container and gets new ones for ore, without a refinery or an assembler.
 
 ## Installing
 
@@ -85,7 +98,7 @@ A Quasar cluster has one set of settings for all its nodes. Changes there apply 
 | Setting | Default | What it does |
 |---|---|---|
 | `Enabled` | `true` | Turns the plugin on or off |
-| `OreCost` | `1.5` | Ore cost compared with a refinery and an assembler, from 0.1 to 100 |
+| `OreCost` | `1.5` | Ore cost compared with a refinery and an assembler, from 1.5 to 100 |
 | `Welder` | Steel Plate, Interior Plate, Construction Comp., Girder, Small and Large Steel Tube | What every welder can make |
 | `EnhancedWelder` | Motor, Computer, Display | What the Enhanced Welder adds |
 | `ProficientWelder` | Bulletproof Glass, Solar Cell, Power Cell | What the Proficient Welder adds |
@@ -93,12 +106,12 @@ A Quasar cluster has one set of settings for all its nodes. Changes there apply 
 
 ### Example
 
-Ore costs the same as in a refinery and an assembler, and the Elite Welder also makes metal grids:
+Ore costs twice as much as in a refinery and an assembler, and the Elite Welder also makes metal grids:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <EasyWeldConfig>
-  <OreCost>1</OreCost>
+  <OreCost>2</OreCost>
   <EliteWelder>
     <string>RadioCommunication</string>
     <string>Detector</string>
@@ -114,9 +127,10 @@ A list in the file replaces the default list, so name every component it should 
 Ore per component = ingots in the recipe / assembler efficiency of the server / ingots the refinery makes from one ore x
 `OreCost`. That is the price with a Refinery without upgrade modules.
 
-A part taken apart gives back its ingots. Below an `OreCost` of 1 that is more than a Refinery makes from the ore the part cost.
-A Basic Refinery only makes 70% as many, so players who have no better one already gain ingots below about 1.43. Refineries
-from mods can be worse still.
+A part taken apart gives back its ingots. A Basic Refinery only makes 70% as many ingots as a Refinery, so below an
+`OreCost` of about 1.43 its owners would get more ingots by making parts and taking them apart than by refining the ore.
+That is why 1.5 is the lowest cost. A lower one in the settings file counts as 1.5. A refinery from a mod can be worse
+still, and needs a higher `OreCost`.
 
 With the default settings and 3x assembler efficiency:
 
@@ -137,9 +151,9 @@ With the default settings and 3x assembler efficiency:
 | Radio-comm Comp. | `RadioCommunication` | 5.71 Iron, 0.71 Silicon |
 | Detector Comp. | `Detector` | 3.57 Iron, 18.75 Nickel |
 
-At 1x efficiency everything costs three times as much. A part that only the Prototech Assembler makes, `PrototechPanel`, costs the
-same on every server, as that assembler ignores the efficiency. The same goes for assemblers from mods that do so, and for parts
-that only a Survival Kit makes and whose recipe holds ore.
+At 1x efficiency everything costs three times as much. A part that only the Prototech Assembler makes, `PrototechPanel`,
+costs the same on every server, as that assembler ignores the efficiency. The same goes for assemblers from mods that do
+so, and for parts that only a Survival Kit makes and whose recipe holds ore.
 
 ### Component lists
 
@@ -151,19 +165,19 @@ In the file, or without the search, use the component's subtype, with the same c
 welder that lists it, and every better welder can make it too.
 
 These vanilla components can be added: `MetalGrid`, `Thrust`, `Reactor`, `GravityGenerator`, `Medical`, `Explosives`,
-`Superconductor`, `Canvas` and `PrototechPanel`. The others are skipped. Most Prototech components need Prototech Scrap, which
-has no ore, and no block makes Prototech Frames, plushies or Zone Chips.
+`Superconductor`, `Canvas` and `PrototechPanel`. The others are skipped. Most Prototech components need Prototech Scrap,
+which has no ore, and no block makes Prototech Frames, plushies or Zone Chips.
 
-Components from mods work when every ingot in the recipe has an ore with the same subtype, and the game's `Ingots` blueprint
-class has a refinery recipe that makes the ingot from that ore alone. A recipe that needs another component doesn't work.
-When a mod adds a second recipe for a component, the one marked as primary counts, and recipes that no block can use, or only one
-that players can't build, never do.
+Components from mods work when every ingot in the recipe has an ore with the same subtype, and the game's `Ingots`
+blueprint class has a refinery recipe that makes the ingot from that ore alone. A recipe that needs another component
+doesn't work. When a mod adds a second recipe for a component, the one marked as primary counts, and recipes that no
+block can use, or only one that players can't build, never do.
 
-The lists also decide which blocks players can place from ore. A block can only be placed with its first component in the suit,
-so the plugin keeps one of each listed component that a block starts with ready there. `SteelPlate`, `InteriorPlate`,
-`Construction` and `Girder` cover nearly all vanilla blocks. For a block from a mod, add its first component to a list. Every
-such component takes some room and ore in the suit. A component that a mod turns into a block item in the inventory is not
-kept ready.
+The lists also decide which blocks players can place from ore. A block can only be placed with its first component in
+the suit, so a click to place one makes the listed components that blocks start with. `SteelPlate`, `InteriorPlate`,
+`Construction` and `Girder` cover nearly all vanilla blocks. For a block from a mod, add its first component to a list.
+Every such component takes some room and ore in the suit. A component that a mod turns into a block item in the
+inventory is not made there.
 
 ## When something is wrong
 
@@ -172,11 +186,16 @@ kept ready.
 | No line from EasyWeld in the log | The plugin is not enabled, or the wrong build was copied |
 | `'Name' is skipped: no block makes a component with that subtype` | A name in a component list is misspelled, its mod is not loaded, or no assembler or other block that players can build has a recipe that makes that component alone |
 | `'Name' is skipped: its recipe can't be traced back to ore` | Part of the recipe has no ore with a refinery recipe, or a mod's odd amounts would make the part free. See [Settings](#component-lists) |
-| `OreCost ... is not between 0.1 and 100, using ...` | Correct `OreCost` in the settings file and restart the server, or set it in Quasar |
-| `Could not read ... EasyWeld.cfg. EasyWeld is off. ...` | The settings file has an error, or another program had it open. Repair it and restart the server, or turn the plugin on in Quasar. Any change there replaces the file and keeps the old one as `EasyWeld.cfg.bak` |
+| `OreCost ... is not between 1.5 and 100, using ...` | Correct `OreCost` in the settings file and restart the server, or set it in Quasar |
+| `Could not read ... EasyWeld.cfg. EasyWeld is off until it can, ...` | The settings file has an error, or another program has it open. The defaults could allow more than you want, so the plugin waits. It reads the file again every ten seconds and starts once that works. For the defaults, delete the file and restart the server. Or turn the plugin on in Quasar. Any change there replaces the file, also one that leaves the plugin off, and keeps the old one as `EasyWeld.cfg.bak` |
 | `Could not save ... EasyWeld.cfg, ...` | Another program has the settings file open, or the server may not write to it. The plugin tries again every ten seconds and logs when it worked |
 | `Could not list the components for the settings` | The search box in Quasar finds nothing until a setting is changed or a world is loaded. Subtypes can still be typed, and welding is not affected. The error follows it in the log |
-| `EasyWeld is off until the server restarts` | Something failed, for example after a game update. Welding goes on as in the plain game. The error follows it in the log |
+| `'Name' is skipped: its recipe can't be read, ...` | A mod's recipe is broken. All other components still work |
+| `Making components for a block failed`, `Making components for placing a block failed`, `Making a component for a projected block failed`, `Making the component of a placed block again failed` | Something went wrong for one player, and the plugin goes on. The error follows it in the log, at most once a minute |
+| `Could not work out what the welders can make, ...` | The recipes could not be read. The last ones that worked stay in use, and the plugin tries again every ten seconds |
+| `Parts can't be put into a full suit, ...` | Probably a game update. A full suit gets no parts. Look for a new version of the plugin |
+| `Update failed` | Something went wrong outside of welding. The plugin tries again on the next update. Please report it with the error that follows |
+| `Could not change the game for ...` | Probably a game update changed what the plugin builds on. That part works as in the plain game. Look for a new version of the plugin |
 
 ## Building
 
@@ -208,15 +227,16 @@ dotnet test Tests -c Release
 | `ServerPlugin\bin\Release\net10.0\EasyWeld.dll` | MagnetarInterim |
 | `ServerPlugin\bin\Release\net48\EasyWeld.dll` | MagnetarLegacy, only built on Windows |
 
-Game and Magnetar files are never copied into the plugin's output. The tests get a copy next to them, about 60 MB for each .NET
-version, which Git ignores.
+Game and Magnetar files are never copied into the plugin's output. The tests get a copy next to them, about 60 MB for
+each .NET version, which Git ignores.
 
-Build against the Magnetar version the server runs. With 2.4.3.14 or newer the settings get the component search box, and that
-build is not for older versions. A build against an older version has no search box.
+Build against the Magnetar version the server runs. With 2.4.3.14 or newer the settings get the component search box,
+and that build is not for older versions. A build against an older version has no search box.
 
 ### Tests
 
-The tests cover the ore costs, the welder lists, saving and loading the settings, and that the patch fits the installed game.
+The tests cover the ore costs, the parts made for the suit, the welder lists, saving and loading the settings, what
+happens after errors, and that the patches fit the installed game.
 On Windows they run on .NET Framework 4.8 and .NET 10, as the plugin does. The test of the search box is skipped when the
 installed Magnetar has none. They don't start a server. Try a change on a test server too, and placing blocks with a game
 client, as the check for that runs on the player's computer.
@@ -228,15 +248,16 @@ and a folder with the server's `DedicatedServer64` and `Content`, which are only
 bash LiveTest/run.sh <server folder> <new run folder>
 ```
 
-The script builds `LiveTest`, a plugin that does the checks, and sets up everything else in the run folder: the settings from
-`LiveTest/Server`, the plugin's source, which Magnetar builds as it does for players, and `LiveTest/TestMod`, a small mod with
-its own ore, components and blocks. Magnetar downloads its own helper plugins from GitHub, always their current version, and
-they run in the container, which can reach the network. The server shows up on Steam while it runs. Nobody can join it, as its
-random password hash is only in the run folder. On Windows, use a run folder in your user folder when others use the
-computer. The script prints the results and fails when a check fails. Its first lines list what else can be set. The checks
-change the world and the settings, so `LiveTest` does nothing on a server that the script didn't start.
+The script builds `LiveTest`, a plugin that does the checks, and sets up everything else in the run folder: the settings
+from `LiveTest/Server`, the plugin's source, which Magnetar builds as it does for players, and `LiveTest/TestMod`, a
+small mod with its own ore, components and blocks. Magnetar downloads its own helper plugins from GitHub, always their
+current version, and they run in the container, which can reach the network. The server shows up on Steam while it runs.
+Nobody can join it, as its random password hash is only in the run folder. On Windows, use a run folder in your user
+folder when others use the computer. The script prints the results and fails when a check fails. Its first lines list
+what else can be set. The checks change the world and the settings, so `LiveTest` does nothing on a server that the
+script didn't start.
 
-The live test runs MagnetarInterim. MagnetarLegacy only runs on Windows, so try the plugin on such a server by hand.
+The script runs MagnetarInterim. MagnetarLegacy only runs on Windows, so try the plugin on such a server too.
 
 ### Version
 
@@ -253,29 +274,38 @@ magnetar-hub repository. Never change `Id`.
 
 | File | Job |
 |---|---|
-| `ServerPlugin/Plugin.cs` | Starts with the server, loads the settings, calls the parts below from the game's update |
+| `ServerPlugin/Plugin.cs` | Starts with the server, loads the settings, puts the patches in, and reads the recipes when a world is loaded |
 | `ServerPlugin/EasyWeldConfig.cs` | The settings. Quasar builds its editor from the attributes |
 | `ServerPlugin/OreRecipe.cs` | The ore cost of one component |
 | `ServerPlugin/ConversionTable.cs` | What each welder can make. Built when a world loads and again when a setting changes |
 | `ServerPlugin/ComponentCatalog.cs` | The components that can be made from ore, for the search box in Quasar |
 | `ServerPlugin/BuildOrder.cs` | The order in which a block's missing components are made |
-| `ServerPlugin/SuitCrafter.cs` | Takes ore from the suit and makes components |
-| `ServerPlugin/Patches/StockpilePatch.cs` | The only patch on the game |
+| `ServerPlugin/SuitCrafter.cs` | Decides which components are made, and puts them into the block or the suit |
+| `ServerPlugin/FullSuit.cs` | Puts a part into a suit without room for it |
+| `ServerPlugin/Errors.cs` | Logs errors, each at most once a minute |
+| `ServerPlugin/Patches/StockpilePatch.cs` | Runs after the game has filled a block from a suit |
+| `ServerPlugin/Patches/PlacingPatches.cs` | Run when a player clicks with a block in hand, and when a block was placed |
+| `ServerPlugin/Patches/ProjectionPatch.cs` | Runs while a player welds, for projected blocks |
 
 - **Welding.** The patch runs after `MySlimBlock.MoveItemsToConstructionStockpile`, which moves components from the suit into
   the block. It makes what is still missing in the order the block is built. It does nothing when another plugin stopped the
   game's method, for example to protect a grid.
-- **Placing.** A player's own game refuses to place a block without its first component, and tells the server nothing. So six
-  times a second the plugin gives players who hold a block or a vanilla welder one of each such component they lack. It makes
-  none while the welder is working, as the game would put them into the block's last steps and use up ore it needs first.
+- **Placing.** `MyEngineerToolBase.BeginShoot` and `MyBlockPlacerBase.EndShoot` run on the server when a player presses and releases
+  the button, also when the player's own game refused the block. When no block was placed in between, the plugin makes one of
+  each starter component. `MySpaceBuildComponent.AfterSuccessfulBuild` runs when a block was placed and its component is taken
+  from the suit, and tells which one that was. The game makes a new grid in the background, so there `SpawnStaticGrid` and
+  `SpawnDynamicGrid` of `MyCubeBuilder` tell that the click worked.
+- **Projected blocks.** `MyWelder.Shoot` runs again and again while the trigger is held. `MyWelder.FindProjectedBlock` tells
+  which block the welder is on.
+- **Full suit.** The game has no public way to go over the limit of an inventory, so `FullSuit` calls the private method
+  `MyInventory.AddItemsInternal`. Only components for placing blocks, one of each, may go over it.
 - **Recipes.** They come from the running game, so changes by mods count. Each ingot is priced in the ore with the same name.
 - **Search box.** Quasar asks for results from its own thread, so the search only reads a list that never changes once built.
   The code is inside `#if PLUGIN_SDK_1_3`, which is only defined for Magnetar versions that have the search.
-- **Errors.** An unexpected error while making components is logged once and turns the plugin off until the server restarts.
-  Welding goes on as in the plain game. The ore of a component that is just being made for placing can be lost then.
+- **Errors.** An unexpected error never turns the plugin off. It is logged, and the plugin goes on.
 
-After a game update, check that `MySlimBlock.MoveItemsToConstructionStockpile` and the private field `MySlimBlock.m_stockpile`
-still exist. The test `TheGameIsPatchedUntilThePluginIsUnloaded` does that against the installed server files.
+After a game update, run the tests against the new server files. `TheGameIsPatchedUntilThePluginIsUnloaded` checks the
+patched methods and their private fields, and `AFullSuitCanTakeAPart` checks `MyInventory.AddItemsInternal`.
 
 ## License
 

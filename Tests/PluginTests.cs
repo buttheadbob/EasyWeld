@@ -2,15 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using EasyWeld.Patches;
 using HarmonyLib;
 using PluginSdk.Config;
 using PluginSdk.Logging;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Weapons;
 using VRage.FileSystem;
 using Xunit;
 
 namespace EasyWeld.Tests;
 
+[Collection("Game")] // the log and the game's own state are shared
 public sealed class PluginTests : IDisposable
 {
     private readonly string folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "EasyWeldTests" + Path.GetRandomFileName())).FullName;
@@ -27,7 +30,7 @@ public sealed class PluginTests : IDisposable
     public void Dispose()
     {
         plugin.Dispose();
-        PrivateField("failed").SetValue(null, false);
+        MyFileSystem.Reset();
         Directory.Delete(folder, true);
     }
 
@@ -59,7 +62,7 @@ public sealed class PluginTests : IDisposable
     [InlineData("NaN", EasyWeldConfig.DefaultOreCost)]
     [InlineData("INF", EasyWeldConfig.DefaultOreCost)]
     [InlineData("-INF", EasyWeldConfig.DefaultOreCost)]
-    [InlineData("0", 0)] // the table uses 0.1 and 100 for these two
+    [InlineData("0", 0)] // the table uses 1.5 and 100 for these two
     [InlineData("1000", 1000)]
     public void AnOreCostThatIsNoNumberIsReplaced(string value, float expected)
     {
@@ -76,7 +79,7 @@ public sealed class PluginTests : IDisposable
         {
             Logger.EntryEmitted -= Listen;
         }
-        Assert.Single(messages, m => m.StartsWith("OreCost ", StringComparison.Ordinal) && m.Contains(" is not between 0.1 and 100, using ", StringComparison.Ordinal));
+        Assert.Single(messages, m => m.StartsWith("OreCost ", StringComparison.Ordinal) && m.Contains(" is not between 1.5 and 100, using ", StringComparison.Ordinal));
         Assert.Equal(expected, plugin.PluginConfig.OreCost);
         Assert.Contains("\"values\"", ConfigStorage.SaveJson(plugin.PluginConfig), StringComparison.Ordinal); // what Quasar reads
         plugin.Update();
@@ -171,7 +174,43 @@ public sealed class PluginTests : IDisposable
         }
         Assert.Single(messages, m => m.StartsWith("Could not save", StringComparison.Ordinal));
         Assert.Single(messages, m => m == "The settings are saved now");
-        Assert.Single(messages, m => m.StartsWith("OreCost 1000 is not between 0.1 and 100, using 100", StringComparison.Ordinal));
+        Assert.Single(messages, m => m.StartsWith("OreCost 1000 is not between 1.5 and 100, using 100", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ARepairedFileIsReadWithoutARestart()
+    {
+        File.AppendAllText(path, "<EasyWeldConfig>");
+        plugin.Init(null);
+        for (int i = 0; i <= 600; i++)
+            plugin.Update();
+        Assert.False(plugin.PluginConfig.Enabled);
+
+        var repaired = new EasyWeldConfig
+        {
+            OreCost = 7, Welder = ["Girder"], EnhancedWelder = ["Motor"], ProficientWelder = ["SolarCell"], EliteWelder = ["Detector"],
+        };
+        File.Delete(path);
+        ConfigStorage.SaveXml(repaired, path);
+        File.AppendAllText(path, "<!-- by hand -->");
+        string text = File.ReadAllText(path);
+        EasyWeldConfig config = plugin.PluginConfig;
+        for (int i = 0; i < 590; i++)
+            plugin.Update();
+        Assert.False(config.Enabled); // the last try is less than ten seconds ago
+        PrivateField("configChanged").SetValue(plugin, false);
+        for (int i = 0; i <= 10; i++)
+            plugin.Update();
+        Assert.True((bool)PrivateField("configChanged").GetValue(plugin)); // so the recipes follow
+        Assert.Same(config, plugin.PluginConfig); // Quasar may hold on to it
+        Assert.Equal(ConfigStorage.SaveJson(repaired), ConfigStorage.SaveJson(config)); // every setting
+        plugin.Update();
+        Assert.Equal(text, File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".bak"));
+
+        config.OreCost = 8; // Quasar can change the settings again
+        plugin.Update();
+        Assert.Equal(8, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
     }
 
     [Fact]
@@ -186,31 +225,39 @@ public sealed class PluginTests : IDisposable
     }
 
     [Fact]
-    public void AFailureTurnsThePluginOffButSettingsAreStillSaved()
+    public void TheGameIsPatchedUntilThePluginIsUnloaded()
     {
+        MethodBase[] changed =
+        [
+            AccessTools.Method(typeof(MySlimBlock), nameof(MySlimBlock.MoveItemsToConstructionStockpile)),
+            AccessTools.Method(typeof(MyWelder), nameof(MyWelder.Shoot)),
+            AccessTools.Method(typeof(MyEngineerToolBase), nameof(MyEngineerToolBase.BeginShoot)),
+            AccessTools.Method(typeof(MyBlockPlacerBase), nameof(MyBlockPlacerBase.EndShoot)),
+            BlockPlacedPatch.TargetMethod(),
+            .. NewGridPatch.TargetMethods(),
+        ];
         plugin.Init(null);
-        SuitCrafter.Table = new ConversionTable();
-        Plugin.Fail("Test", new InvalidOperationException());
-        Assert.Null(SuitCrafter.Table);
-
-        // An update that still did its work would clear the table, as there is no world
-        var table = new ConversionTable();
-        SuitCrafter.Table = table;
-        plugin.PluginConfig.OreCost = 2;
-        plugin.Update();
-        Assert.Same(table, SuitCrafter.Table);
-        Assert.Equal(2, ConfigStorage.LoadXml<EasyWeldConfig>(path).OreCost);
+        Assert.All(changed, method => Assert.Equal(Plugin.HarmonyId, Assert.Single(Harmony.GetPatchInfo(method).Postfixes).owner));
+        Assert.Single(Harmony.GetPatchInfo(BlockPlacedPatch.TargetMethod()).Prefixes);
+        plugin.Dispose();
+        Assert.All(changed, method => Assert.Empty(Harmony.GetPatchInfo(method).Postfixes));
+        Assert.Empty(Harmony.GetPatchInfo(BlockPlacedPatch.TargetMethod()).Prefixes);
     }
 
     [Fact]
-    public void TheGameIsPatchedUntilThePluginIsUnloaded()
+    public void NothingIsLeftAfterThePluginIsUnloaded()
     {
-        MethodInfo patched = AccessTools.Method(typeof(MySlimBlock), nameof(MySlimBlock.MoveItemsToConstructionStockpile));
         plugin.Init(null);
-        Assert.False((bool)PrivateField("failed").GetValue(null));
-        Assert.Equal(Plugin.HarmonyId, Assert.Single(Harmony.GetPatchInfo(patched).Postfixes).owner);
+        SuitCrafter.Table = ConversionTable.Create(new EasyWeldConfig(), Recipes.Refinery, Recipes.Find, _ => 3, [], _ => { });
+        SuitCrafter.Clicked.Add(1);
         plugin.Dispose();
-        Assert.Empty(Harmony.GetPatchInfo(patched).Postfixes);
+        Assert.Null(SuitCrafter.Table);
+        Assert.Empty(SuitCrafter.Clicked);
+
+        File.Delete(path);
+        plugin.PluginConfig.OreCost = 5;
+        plugin.Dispose(); // saves what changed
+        Assert.False(File.Exists(path));
     }
 
     private static FieldInfo PrivateField(string name) =>
@@ -239,6 +286,7 @@ public sealed class PluginTests : IDisposable
     [Fact(Skip = "This Magnetar has no search box for settings, it needs 2.4.3.14 or newer")]
     public void TheComponentListsHaveASearchBox()
     {
+        // The other one above runs where the search box exists
     }
 #endif
 }

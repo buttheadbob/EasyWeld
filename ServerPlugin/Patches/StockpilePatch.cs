@@ -23,7 +23,7 @@ internal static class StockpilePatch
         }
         catch (Exception e)
         {
-            Plugin.Fail("Making components for a block failed", e);
+            Errors.Report("Making components for a block failed", e);
         }
     }
 }
